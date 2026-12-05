@@ -1,0 +1,357 @@
+import Link from "next/link";
+import { Building2, Clock, Home, LogOut, PlusCircle, Shield, UserCheck } from "lucide-react";
+import { BRAND } from "@/config/brand";
+import {
+  getUserActiveCondoMemberships,
+  requireAuthenticatedUser,
+} from "@/modules/tenancy/context";
+import { logoutAction } from "@/app/(auth)/actions";
+import { assignSelfAsSindicoAction } from "@/app/(superadmin)/admin/actions";
+import {
+  CONDO_STATUS_LABELS,
+  RELATIONSHIP_LABELS,
+  ROLE_LABELS,
+  type CondoRole,
+  type Condominium,
+  type UnitRelationship,
+} from "@/types/domain";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export const dynamic = "force-dynamic";
+
+export default async function SelectContextPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ requested?: string }>;
+}) {
+  const params = await searchParams;
+  const { supabase, user, profile } = await requireAuthenticatedUser();
+
+  const [activeMemberships, userUnitMembershipsRes, pendingRequestsRes, allCondosRes] =
+    await Promise.all([
+      getUserActiveCondoMemberships(user.id),
+      supabase
+        .from("unit_memberships")
+        .select("id, condominium_id, relationship, unit:units(identifier, block:blocks(name))")
+        .eq("user_id", user.id)
+        .eq("status", "active"),
+      supabase
+        .from("unit_memberships")
+        .select("id, relationship, created_at, condominium:condominiums(name), unit:units(identifier)")
+        .eq("user_id", user.id)
+        .eq("status", "pending"),
+      profile.is_superadmin
+        ? supabase.from("condominiums").select("*").order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
+    ]);
+
+  // Agrupa papéis por condomínio
+  const condosMap = new Map<string, { condominium: Condominium; roles: CondoRole[] }>();
+  for (const m of activeMemberships) {
+    const existing = condosMap.get(m.condominium_id);
+    if (existing) {
+      existing.roles.push(m.role);
+    } else {
+      condosMap.set(m.condominium_id, {
+        condominium: m.condominium,
+        roles: [m.role],
+      });
+    }
+  }
+
+  // Unidades do usuário agrupadas por condomínio (para visão de morador)
+  const unitsByCondo = new Map<string, Array<{ label: string; relationship: UnitRelationship }>>();
+  for (const um of userUnitMembershipsRes.data ?? []) {
+    const cid = um.condominium_id as string;
+    const unitObj = Array.isArray(um.unit) ? um.unit[0] : um.unit;
+    const rawBlock = unitObj?.block;
+    const blockObj = Array.isArray(rawBlock) ? rawBlock[0] : rawBlock;
+    const label = unitObj
+      ? blockObj?.name
+        ? `${blockObj.name} — ${unitObj.identifier}`
+        : String(unitObj.identifier)
+      : "Unidade";
+    const list = unitsByCondo.get(cid) ?? [];
+    list.push({ label, relationship: um.relationship as UnitRelationship });
+    unitsByCondo.set(cid, list);
+  }
+
+  const allLinked = Array.from(condosMap.values());
+  const managedCondos = allLinked.filter((item) =>
+    item.roles.some((r) => r === "sindico" || r === "subsindico" || r === "zelador")
+  );
+  const residentCondos = allLinked.filter((item) => item.roles.includes("morador"));
+
+  // Condomínios da plataforma ainda não vinculados diretamente ao Superadmin
+  const managedIds = new Set(managedCondos.map((c) => c.condominium.id));
+  const superadminPlatformCondos = ((allCondosRes.data ?? []) as Condominium[]).filter(
+    (c) => !managedIds.has(c.id)
+  );
+
+  const pendingRequests = pendingRequestsRes.data ?? [];
+  const hasAnyCondo =
+    managedCondos.length > 0 ||
+    residentCondos.length > 0 ||
+    superadminPlatformCondos.length > 0;
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-4 py-8">
+      <div className="mx-auto max-w-4xl space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900">{BRAND.name}</h1>
+              <p className="text-xs text-slate-500">
+                Olá, {profile.full_name || user.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {profile.is_superadmin && (
+              <Link href="/admin">
+                <Button variant="secondary" size="sm">
+                  <Shield className="h-4 w-4 text-teal-700" />
+                  Painel Superadmin
+                </Button>
+              </Link>
+            )}
+            <Link href="/join">
+              <Button variant="outline" size="sm">
+                <PlusCircle className="h-4 w-4" />
+                Entrar com código
+              </Button>
+            </Link>
+            <form action={logoutAction}>
+              <Button variant="ghost" size="sm" type="submit">
+                <LogOut className="h-4 w-4" />
+                Sair
+              </Button>
+            </form>
+          </div>
+        </header>
+
+        {params.requested === "1" && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            Solicitação enviada! Assim que o síndico aprovar seu vínculo, o condomínio aparecerá
+            disponível abaixo.
+          </div>
+        )}
+
+        {/* SEÇÃO 1: Condomínios onde o usuário é Síndico / Gestão */}
+        {managedCondos.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-teal-700" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                Condomínios onde você é Síndico / Gestão ({managedCondos.length})
+              </h2>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {managedCondos.map(({ condominium, roles }) => {
+                const staffRoles = roles.filter((r) => r !== "morador");
+                return (
+                  <Link key={`mgr-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`}>
+                    <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
+                      <CardHeader>
+                        <div className="flex items-start justify-between gap-2">
+                          <CardTitle className="text-base">{condominium.name}</CardTitle>
+                          <Badge
+                            variant={
+                              condominium.status === "active"
+                                ? "success"
+                                : condominium.status === "suspended"
+                                  ? "destructive"
+                                  : "warning"
+                            }
+                          >
+                            {CONDO_STATUS_LABELS[condominium.status]}
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          Acesso administrativo • código{" "}
+                          <code className="font-mono font-medium">{condominium.join_code}</code>
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="flex flex-wrap gap-1.5">
+                        {staffRoles.map((r) => (
+                          <Badge key={r} variant="default">
+                            {ROLE_LABELS[r]}
+                          </Badge>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* SEÇÃO 2: Visão de Morador (condomínios e unidades onde você mora) */}
+        {residentCondos.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Home className="h-4 w-4 text-teal-700" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                Condomínios onde você é Morador ({residentCondos.length})
+              </h2>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {residentCondos.map(({ condominium }) => {
+                const myUnits = unitsByCondo.get(condominium.id) ?? [];
+                return (
+                  <Link key={`res-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`}>
+                    <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
+                      <CardHeader>
+                        <div className="flex items-start justify-between gap-2">
+                          <CardTitle className="text-base">{condominium.name}</CardTitle>
+                          <Badge
+                            variant={
+                              condominium.status === "active"
+                                ? "success"
+                                : condominium.status === "suspended"
+                                  ? "destructive"
+                                  : "warning"
+                            }
+                          >
+                            {CONDO_STATUS_LABELS[condominium.status]}
+                          </Badge>
+                        </div>
+                        <CardDescription>Visão de morador</CardDescription>
+                      </CardHeader>
+                      <CardContent className="flex flex-wrap gap-1.5">
+                        {myUnits.length > 0 ? (
+                          myUnits.map((u, idx) => (
+                            <Badge key={idx} variant="secondary">
+                              {u.label} ({RELATIONSHIP_LABELS[u.relationship]})
+                            </Badge>
+                          ))
+                        ) : (
+                          <Badge variant="secondary">Morador</Badge>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* SEÇÃO 3 (Superadmin): Condomínios cadastrados na plataforma ainda sem vínculo de síndico */}
+        {profile.is_superadmin && superadminPlatformCondos.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-teal-700" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                Condomínios da plataforma — Acesso Superadmin ({superadminPlatformCondos.length})
+              </h2>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {superadminPlatformCondos.map((condominium) => (
+                <Card key={`sa-${condominium.id}`} className="flex flex-col justify-between">
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-base">{condominium.name}</CardTitle>
+                      <Badge
+                        variant={
+                          condominium.status === "active"
+                            ? "success"
+                            : condominium.status === "suspended"
+                              ? "destructive"
+                              : "warning"
+                        }
+                      >
+                        {CONDO_STATUS_LABELS[condominium.status]}
+                      </Badge>
+                    </div>
+                    <CardDescription>
+                      Código: <code className="font-mono">{condominium.join_code}</code>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-wrap items-center gap-2">
+                    <Link href={`/c/${condominium.slug}/dashboard`}>
+                      <Button size="sm">Abrir condomínio</Button>
+                    </Link>
+                    <form action={assignSelfAsSindicoAction}>
+                      <input type="hidden" name="condominiumId" value={condominium.id} />
+                      <Button type="submit" size="sm" variant="outline">
+                        Me vincular como Síndico
+                      </Button>
+                    </form>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Estado vazio quando realmente não há nenhum condomínio */}
+        {!hasAnyCondo && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Nenhum condomínio vinculado ainda</CardTitle>
+              <CardDescription>
+                Use um link de convite enviado pelo síndico ou informe o código do seu condomínio
+                para solicitar acesso à sua unidade.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Link href="/join">
+                <Button>Informar código do condomínio</Button>
+              </Link>
+              {profile.is_superadmin && (
+                <Link href="/admin">
+                  <Button variant="outline">Cadastrar condomínio (Superadmin)</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Solicitações aguardando aprovação */}
+        {pendingRequests.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              Solicitações aguardando aprovação
+            </h2>
+            <div className="space-y-2">
+              {pendingRequests.map((req) => {
+                const condo = Array.isArray(req.condominium) ? req.condominium[0] : req.condominium;
+                const unit = Array.isArray(req.unit) ? req.unit[0] : req.unit;
+                return (
+                  <div
+                    key={req.id}
+                    className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Clock className="h-5 w-5 text-amber-600" />
+                      <div>
+                        <p className="font-medium text-slate-900">
+                          {condo?.name ?? "Condomínio"} — Unidade {unit?.identifier ?? ""}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Aguardando aprovação do síndico ({req.relationship})
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="warning">Pendente</Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
