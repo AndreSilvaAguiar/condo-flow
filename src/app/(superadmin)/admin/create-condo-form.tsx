@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { createCondominiumAction, type SuperadminActionState } from "@/app/(superadmin)/admin/actions";
+import { formatCnpjMask } from "@/lib/input-masks";
 import type { Plan } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,13 @@ const initialState: SuperadminActionState = {};
 
 export function CreateCondoForm({ plans }: { plans: Plan[] }) {
   const [state, formAction, pending] = useActionState(createCondominiumAction, initialState);
+  const [cnpj, setCnpj] = useState("");
+
+  useEffect(() => {
+    if (state.success) {
+      setCnpj("");
+    }
+  }, [state.success]);
 
   return (
     <Card>
@@ -53,7 +61,14 @@ export function CreateCondoForm({ plans }: { plans: Plan[] }) {
 
           <div>
             <Label htmlFor="cnpj">CNPJ (opcional)</Label>
-            <Input id="cnpj" name="cnpj" placeholder="00.000.000/0001-00" />
+            <Input
+              id="cnpj"
+              name="cnpj"
+              inputMode="numeric"
+              value={cnpj}
+              onChange={(e) => setCnpj(formatCnpjMask(e.target.value))}
+              placeholder="00.000.000/0001-00"
+            />
           </div>
 
           <div>

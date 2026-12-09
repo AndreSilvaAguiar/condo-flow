@@ -32,7 +32,8 @@ export default async function DocumentsPage({
     `
     )
     .eq("condominium_id", ctx.condominium.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(100);
 
   const documents: DocumentListItem[] = (rows ?? []).map((row) => {
     const uploader = Array.isArray(row.uploader) ? row.uploader[0] : row.uploader;

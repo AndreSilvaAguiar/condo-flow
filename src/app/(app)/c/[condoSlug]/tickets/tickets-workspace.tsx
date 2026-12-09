@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ClipboardList,
@@ -98,6 +97,7 @@ function TicketDetailModalBody({
   isAdmin,
   isStaff,
   isWritable,
+  onMessagesLoaded,
 }: {
   condoSlug: string;
   ticket: TicketListItem;
@@ -105,14 +105,69 @@ function TicketDetailModalBody({
   isAdmin: boolean;
   isStaff: boolean;
   isWritable: boolean;
+  onMessagesLoaded?: (ticketId: string, count: number) => void;
 }) {
-  const router = useRouter();
   const sla = computeTicketSla({
     createdAt: ticket.createdAt,
     firstResponseAt: ticket.firstResponseAt,
     resolvedAt: ticket.resolvedAt,
     status: ticket.status,
   });
+
+  // Carregamento sob demanda do histórico de mensagens
+  const [messages, setMessages] = useState<TicketMessageItem[]>(ticket.messages);
+  const [messagesLoading, setMessagesLoading] = useState(true);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+  const messagesAbortRef = useRef<AbortController | null>(null);
+  const [replyFileKey, setReplyFileKey] = useState(0);
+
+  const loadMessages = useCallback(
+    async (options?: { silent?: boolean }) => {
+      messagesAbortRef.current?.abort();
+      const controller = new AbortController();
+      messagesAbortRef.current = controller;
+
+      if (!options?.silent) {
+        setMessagesLoading(true);
+      }
+      setMessagesError(null);
+
+      try {
+        const response = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/messages`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error("Não foi possível carregar as mensagens da ocorrência.");
+        }
+        const data = (await response.json()) as { messages?: TicketMessageItem[] };
+        if (controller.signal.aborted) return;
+        if (Array.isArray(data.messages)) {
+          setMessages(data.messages);
+          onMessagesLoaded?.(ticket.id, data.messages.length);
+        }
+        setMessagesLoaded(true);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setMessagesError(
+          err instanceof Error ? err.message : "Erro ao carregar as mensagens da ocorrência."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setMessagesLoading(false);
+        }
+      }
+    },
+    [ticket.id, onMessagesLoaded]
+  );
+
+  useEffect(() => {
+    void loadMessages();
+    return () => {
+      messagesAbortRef.current?.abort();
+    };
+  }, [loadMessages]);
 
   // Estado da gestão de status/atribuição
   const allowedNext = [ticket.status, ...ALLOWED_TICKET_TRANSITIONS[ticket.status]];
@@ -123,6 +178,19 @@ function TicketDetailModalBody({
   const [statusNote, setStatusNote] = useState("");
   const [updateState, setUpdateState] = useState<TicketActionState>({});
   const [updatePending, startUpdateTransition] = useTransition();
+
+  useEffect(() => {
+    setStatus(ticket.status);
+  }, [ticket.status]);
+
+  useEffect(() => {
+    setAssignedTo(ticket.assignedTo ?? "");
+  }, [ticket.assignedTo]);
+
+  useEffect(() => {
+    setIsPublic(ticket.isPublicMaintenance);
+    setPublicSummary(ticket.publicSummary ?? "");
+  }, [ticket.isPublicMaintenance, ticket.publicSummary]);
 
   // Estado do chat / mensagem
   const [replyText, setReplyText] = useState("");
@@ -147,7 +215,7 @@ function TicketDetailModalBody({
       setUpdateState(res);
       if (res.success) {
         setStatusNote("");
-        router.refresh();
+        void loadMessages({ silent: true });
       }
     });
   }
@@ -160,7 +228,9 @@ function TicketDetailModalBody({
     startUpdateTransition(async () => {
       const res = await updateTicketAction(condoSlug, {}, fd);
       setUpdateState(res);
-      if (res.success) router.refresh();
+      if (res.success) {
+        void loadMessages({ silent: true });
+      }
     });
   }
 
@@ -176,7 +246,8 @@ function TicketDetailModalBody({
       if (res.success) {
         setReplyText("");
         setIsInternalNote(false);
-        router.refresh();
+        setReplyFileKey((k) => k + 1);
+        void loadMessages({ silent: true });
       }
     });
   }
@@ -187,7 +258,9 @@ function TicketDetailModalBody({
     startWoTransition(async () => {
       const res = await convertTicketToWorkOrderAction(condoSlug, {}, fd);
       setWoState(res);
-      if (res.success) router.refresh();
+      if (res.success) {
+        void loadMessages({ silent: true });
+      }
     });
   }
 
@@ -252,6 +325,7 @@ function TicketDetailModalBody({
                   Ordem de Serviço vinculada:{" "}
                   <Link
                     href={`/c/${condoSlug}/work-orders`}
+                    prefetch={false}
                     className="font-mono font-semibold underline"
                   >
                     {ticket.linkedWorkOrderCode}
@@ -429,14 +503,46 @@ function TicketDetailModalBody({
       {/* Timeline de Mensagens & Respostas */}
       <div className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Histórico e Mensagens ({ticket.messages.length})
+          Histórico e Mensagens{" "}
+          {messagesLoading && !messagesLoaded && messages.length === 0
+            ? "(...)"
+            : `(${messages.length})`}
         </p>
 
-        {ticket.messages.length === 0 ? (
+        {messagesError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <span>{messagesError}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void loadMessages()}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {messagesLoading && !messagesLoaded && messages.length === 0 ? (
+          <div className="space-y-2.5" role="status" aria-label="Carregando mensagens">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200" />
+                  <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200" />
+                </div>
+                <div className="h-3 w-5/6 animate-pulse rounded-xl bg-slate-200" />
+              </div>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
           <p className="text-xs text-slate-500">Nenhuma mensagem registrada ainda.</p>
         ) : (
           <div className="space-y-2.5">
-            {ticket.messages.map((m) => (
+            {messages.map((m) => (
               <div
                 key={m.id}
                 className={cn(
@@ -507,6 +613,7 @@ function TicketDetailModalBody({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <input
+                key={replyFileKey}
                 name="photos"
                 type="file"
                 multiple
@@ -559,7 +666,6 @@ export function TicketsWorkspace({
   tickets: TicketListItem[];
   publicBoard: PublicMaintenanceItem[];
 }) {
-  const router = useRouter();
   const [tab, setTab] = useState<"tickets" | "public_board">("tickets");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
@@ -567,6 +673,13 @@ export function TicketsWorkspace({
 
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [loadedMessageCounts, setLoadedMessageCounts] = useState<Record<string, number>>({});
+
+  const handleTicketMessagesLoaded = useCallback((ticketId: string, count: number) => {
+    setLoadedMessageCounts((prev) =>
+      prev[ticketId] === count ? prev : { ...prev, [ticketId]: count }
+    );
+  }, []);
 
   // Estado Modal "+ Nova Ocorrência"
   const [unitId, setUnitId] = useState(availableUnits[0]?.id ?? "");
@@ -602,7 +715,6 @@ export function TicketsWorkspace({
         setTitle("");
         setLocation("");
         setDescription("");
-        router.refresh();
         setCreateOpen(false);
       }
     });
@@ -781,10 +893,13 @@ export function TicketsWorkspace({
                             )}
                             {sla.firstResponseLabel}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MessageSquare className="h-3.5 w-3.5" />
-                            {ticket.messages.length}
-                          </span>
+                          {(loadedMessageCounts[ticket.id] !== undefined ||
+                            ticket.messages.length > 0) && (
+                            <span className="inline-flex items-center gap-1">
+                              <MessageSquare className="h-3.5 w-3.5" />
+                              {loadedMessageCounts[ticket.id] ?? ticket.messages.length}
+                            </span>
+                          )}
                           {ticket.attachments.length > 0 && (
                             <span className="inline-flex items-center gap-1">
                               <Paperclip className="h-3.5 w-3.5" />
@@ -968,13 +1083,14 @@ export function TicketsWorkspace({
       >
         {selectedTicket && (
           <TicketDetailModalBody
-            key={`${selectedTicket.id}-${selectedTicket.status}-${selectedTicket.messages.length}-${selectedTicket.linkedWorkOrderCode ?? ""}`}
+            key={selectedTicket.id}
             condoSlug={condoSlug}
             ticket={selectedTicket}
             staffOptions={staffOptions}
             isAdmin={isAdmin}
             isStaff={isStaff}
             isWritable={isWritable}
+            onMessagesLoaded={handleTicketMessagesLoaded}
           />
         )}
       </Modal>

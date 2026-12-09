@@ -27,6 +27,7 @@ import {
   providerLoginSchema,
   selectWinningQuoteSchema,
   startExecutionSchema,
+  updateProviderSchema,
 } from "@/modules/work-orders/schemas";
 import {
   createPinCredentials,
@@ -191,6 +192,35 @@ describe("work-orders workflow & schemas", () => {
     ).toBe(true);
 
     expect(
+      updateProviderSchema.safeParse({
+        providerId: "11111111-1111-4111-8111-111111111111",
+        companyName: "HidroMax Manutenções Ltda",
+        contactName: "Marcos",
+        specialty: "hidraulica",
+        phone: "(11) 98765-4321",
+        email: "contato@hidromax.com",
+        documentNumber: "12.345.678/0001-99",
+        notes: "Atende emergências 24h",
+      }).success
+    ).toBe(true);
+
+    expect(
+      updateProviderSchema.safeParse({
+        providerId: "not-a-uuid",
+        companyName: "HidroMax",
+        specialty: "hidraulica",
+      }).success
+    ).toBe(false);
+
+    expect(
+      updateProviderSchema.safeParse({
+        providerId: "11111111-1111-4111-8111-111111111111",
+        companyName: "A",
+        specialty: "hidraulica",
+      }).success
+    ).toBe(false);
+
+    expect(
       createWorkOrderSchema.safeParse({
         title: "Conserto da bomba de recalque",
         description: "Bomba secundária apresentando vazamento no selo mecânico.",
@@ -307,7 +337,7 @@ describe("work-orders workflow & schemas", () => {
 
     expect(
       providerFinalizeWorkOrderSchema.safeParse({
-        completedByName: "João Técnico",
+        attendantName: "Carlos Silva",
         recordedAt: "2026-12-08T15:30",
         completionNotes: "Substituído capacitor e lubrificado trilho do portão social.",
       }).success
@@ -315,7 +345,16 @@ describe("work-orders workflow & schemas", () => {
 
     expect(
       providerFinalizeWorkOrderSchema.safeParse({
-        completedByName: "A",
+        attendantName: "Carlos Silva",
+        providerCompanyName: "EletroPredial Manutenções",
+        recordedAt: "2026-12-08T15:30",
+        completionNotes: "Substituído capacitor e lubrificado trilho do portão social.",
+      }).success
+    ).toBe(true);
+
+    expect(
+      providerFinalizeWorkOrderSchema.safeParse({
+        attendantName: "A",
         recordedAt: "",
         completionNotes: "ok",
       }).success

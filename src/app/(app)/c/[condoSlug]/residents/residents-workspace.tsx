@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import {
   Check,
   Clock,
@@ -33,6 +32,7 @@ import {
   type UnitResidentRole,
 } from "@/types/domain";
 import { cn, formatDateTimeBR } from "@/lib/utils";
+import { formatPhoneMask } from "@/lib/input-masks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -100,7 +100,6 @@ export function ResidentsWorkspace({
   activeAccounts: ActiveAccountItem[];
   pendingRequests: PendingRequestItem[];
 }) {
-  const router = useRouter();
   const [tab, setTab] = useState<ActiveTab>(initialTab);
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("all");
@@ -152,7 +151,6 @@ export function ResidentsWorkspace({
         setResPhone("");
         setResEmail("");
         setResResponsible(false);
-        router.refresh();
         setAddResidentOpen(false);
       }
     });
@@ -167,7 +165,6 @@ export function ResidentsWorkspace({
       setInviteState(result);
       if (result.success) {
         setInviteEmail("");
-        router.refresh();
       }
     });
   }
@@ -589,8 +586,10 @@ export function ResidentsWorkspace({
               <Input
                 id="add-res-phone"
                 name="phone"
+                type="tel"
+                inputMode="tel"
                 value={resPhone}
-                onChange={(e) => setResPhone(e.target.value)}
+                onChange={(e) => setResPhone(formatPhoneMask(e.target.value))}
                 placeholder="(11) 98888-8888"
               />
             </div>

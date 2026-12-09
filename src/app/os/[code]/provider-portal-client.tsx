@@ -7,6 +7,7 @@ import {
   Camera,
   CheckCircle2,
   KeyRound,
+  Lock,
   LogOut,
   MapPin,
   Paperclip,
@@ -117,6 +118,7 @@ export interface ProviderWorkOrderView {
   id: string;
   code: string;
   condoName: string;
+  assignedProviderName: string | null;
   title: string;
   description: string;
   category: WorkOrderCategory;
@@ -138,7 +140,8 @@ function getLocalDateTimeValue(): string {
 
 export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
   const router = useRouter();
-  const [completedByName, setCompletedByName] = useState("");
+  const [providerCompanyName, setProviderCompanyName] = useState("");
+  const [attendantName, setAttendantName] = useState("");
   const [recordedAt, setRecordedAt] = useState(getLocalDateTimeValue);
   const [completionNotes, setCompletionNotes] = useState("");
   const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
@@ -147,6 +150,25 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
   const [pending, startTransition] = useTransition();
 
   const isCompleted = wo.status === "completed";
+  const avulsoSeparator = " — Técnico: ";
+  const parsedAvulso =
+    !wo.assignedProviderName &&
+    wo.providerCompletedByName &&
+    wo.providerCompletedByName.includes(avulsoSeparator)
+      ? {
+          company: wo.providerCompletedByName.split(avulsoSeparator)[0]?.trim() || null,
+          attendant:
+            wo.providerCompletedByName
+              .split(avulsoSeparator)
+              .slice(1)
+              .join(avulsoSeparator)
+              .trim() || null,
+        }
+      : null;
+  const receiptCompanyName = wo.assignedProviderName ?? parsedAvulso?.company ?? null;
+  const receiptAttendantName = wo.assignedProviderName
+    ? wo.providerCompletedByName
+    : parsedAvulso?.attendant ?? wo.providerCompletedByName;
 
   function handlePickFiles(
     setter: React.Dispatch<React.SetStateAction<File[]>>,
@@ -182,7 +204,10 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
         }
 
         const formData = new FormData();
-        formData.set("completedByName", completedByName);
+        formData.set("attendantName", attendantName);
+        if (!wo.assignedProviderName) {
+          formData.set("providerCompanyName", providerCompanyName);
+        }
         formData.set("recordedAt", recordedAt);
         formData.set("completionNotes", completionNotes);
         for (const f of preparedBefore) formData.append("beforePhotos", f);
@@ -250,6 +275,12 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                 Local: {wo.location}
               </CardDescription>
             )}
+            {wo.assignedProviderName && (
+              <CardDescription className="flex items-center gap-1 pt-0.5 text-teal-800">
+                <Building2 className="h-3.5 w-3.5" />
+                Prestador designado: <strong className="font-semibold">{wo.assignedProviderName}</strong>
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
@@ -293,9 +324,14 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-slate-800">
-              {wo.providerCompletedByName && (
+              {receiptCompanyName && (
                 <p>
-                  <strong>Responsável pelo atendimento:</strong> {wo.providerCompletedByName}
+                  <strong>Prestador / Empresa:</strong> {receiptCompanyName}
+                </p>
+              )}
+              {receiptAttendantName && (
+                <p>
+                  <strong>Funcionário que atendeu:</strong> {receiptAttendantName}
                 </p>
               )}
               <p>
@@ -360,14 +396,52 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                   </div>
                 )}
 
+                {wo.assignedProviderName ? (
+                  <div>
+                    <Label
+                      htmlFor="assignedProviderName"
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span>Prestador / Empresa designado</span>
+                      <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500">
+                        <Lock className="h-3 w-3" />
+                        Definido na OS
+                      </span>
+                    </Label>
+                    <Input
+                      id="assignedProviderName"
+                      value={wo.assignedProviderName}
+                      readOnly
+                      aria-readonly="true"
+                      tabIndex={-1}
+                      className="h-11 cursor-not-allowed bg-slate-100 font-medium text-slate-700"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <Label htmlFor="providerCompanyName">Empresa / Prestador *</Label>
+                    <Input
+                      id="providerCompanyName"
+                      name="providerCompanyName"
+                      value={providerCompanyName}
+                      onChange={(e) => setProviderCompanyName(e.target.value)}
+                      placeholder="Ex.: EletroPredial Manutenções"
+                      required
+                      className="h-11"
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <Label htmlFor="completedByName">Seu nome / empresa *</Label>
+                  <Label htmlFor="attendantName">
+                    Funcionário / técnico que realizou o atendimento *
+                  </Label>
                   <Input
-                    id="completedByName"
-                    name="completedByName"
-                    value={completedByName}
-                    onChange={(e) => setCompletedByName(e.target.value)}
-                    placeholder="Ex.: Roberto — EletroPredial"
+                    id="attendantName"
+                    name="attendantName"
+                    value={attendantName}
+                    onChange={(e) => setAttendantName(e.target.value)}
+                    placeholder="Ex.: Carlos Silva"
                     required
                     className="h-11"
                   />

@@ -244,14 +244,14 @@ export function ConsolidatedWorkOrdersClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/select-context">
+            <Link href="/select-context" prefetch={false}>
               <Button variant="outline" size="sm">
                 <ArrowLeft className="h-4 w-4" />
                 Meus condomínios
               </Button>
             </Link>
             {isSuperadmin && (
-              <Link href="/admin">
+              <Link href="/admin" prefetch={false}>
                 <Button variant="secondary" size="sm">
                   <Shield className="h-4 w-4 text-teal-700" />
                   Superadmin
@@ -275,7 +275,7 @@ export function ConsolidatedWorkOrdersClient({
               : `Exibindo as ordens de serviço de ${condos[0]?.name ?? "seu condomínio"}.`}
           </p>
           {condos.length === 1 && condos[0] && (
-            <Link href={`/c/${condos[0].slug}/work-orders`}>
+            <Link href={`/c/${condos[0].slug}/work-orders`} prefetch={false}>
               <Button size="sm">
                 Abrir painel / Nova OS
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -415,7 +415,7 @@ export function ConsolidatedWorkOrdersClient({
                         </div>
                       </div>
 
-                      <Link href={`/c/${condo.slug}/work-orders`}>
+                      <Link href={`/c/${condo.slug}/work-orders`} prefetch={false}>
                         <Button variant="outline" size="sm">
                           Abrir condomínio / Nova OS
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -460,7 +460,7 @@ export function ConsolidatedWorkOrdersClient({
                     {condoById.get(condoFilter)!.name}
                   </span>
                 </div>
-                <Link href={`/c/${condoById.get(condoFilter)!.slug}/work-orders`}>
+                <Link href={`/c/${condoById.get(condoFilter)!.slug}/work-orders`} prefetch={false}>
                   <Button variant="outline" size="sm">
                     Abrir condomínio / Nova OS
                     <ExternalLink className="h-3.5 w-3.5" />

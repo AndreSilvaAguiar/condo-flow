@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import {
   Bell,
   CheckCircle2,
@@ -92,7 +91,6 @@ export function NoticesWorkspace({
   notices: NoticeListItem[];
   publicWorkOrders: PublicWorkOrderItem[];
 }) {
-  const router = useRouter();
   const [tab, setTab] = useState<"notices" | "maintenance">("notices");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | NoticeCategory>("all");
@@ -132,7 +130,6 @@ export function NoticesWorkspace({
         setCategory("geral");
         setIsPinned(false);
         setRequireReadConfirmation(false);
-        router.refresh();
         setCreateOpen(false);
       }
     });

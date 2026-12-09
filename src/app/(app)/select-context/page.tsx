@@ -117,7 +117,7 @@ export default async function SelectContextPage({
 
           <div className="flex flex-wrap items-center gap-2">
             {canViewConsolidatedOs && (
-              <Link href="/work-orders">
+              <Link href="/work-orders" prefetch={false}>
                 <Button variant="default" size="sm">
                   <ClipboardList className="h-4 w-4" />
                   Todas as OS
@@ -125,7 +125,7 @@ export default async function SelectContextPage({
               </Link>
             )}
             {profile.is_superadmin && (
-              <Link href="/admin">
+              <Link href="/admin" prefetch={false}>
                 <Button variant="secondary" size="sm">
                   <Shield className="h-4 w-4 text-teal-700" />
                   Painel Superadmin
@@ -167,6 +167,7 @@ export default async function SelectContextPage({
               {canViewConsolidatedOs && (
                 <Link
                   href="/work-orders"
+                  prefetch={false}
                   className="text-xs font-medium text-teal-700 hover:underline"
                 >
                   Ver todas as OS consolidadas →
@@ -178,7 +179,7 @@ export default async function SelectContextPage({
               {managedCondos.map(({ condominium, roles }) => {
                 const staffRoles = roles.filter((r) => r !== "morador");
                 return (
-                  <Link key={`mgr-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`}>
+                  <Link key={`mgr-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`} prefetch={false}>
                     <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2">
@@ -229,7 +230,7 @@ export default async function SelectContextPage({
               {residentCondos.map(({ condominium }) => {
                 const myUnits = unitsByCondo.get(condominium.id) ?? [];
                 return (
-                  <Link key={`res-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`}>
+                  <Link key={`res-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`} prefetch={false}>
                     <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2">
@@ -300,7 +301,7 @@ export default async function SelectContextPage({
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-wrap items-center gap-2">
-                    <Link href={`/c/${condominium.slug}/dashboard`}>
+                    <Link href={`/c/${condominium.slug}/dashboard`} prefetch={false}>
                       <Button size="sm">Abrir condomínio</Button>
                     </Link>
                     <form action={assignSelfAsSindicoAction}>
@@ -331,7 +332,7 @@ export default async function SelectContextPage({
                 <Button>Informar código do condomínio</Button>
               </Link>
               {profile.is_superadmin && (
-                <Link href="/admin">
+                <Link href="/admin" prefetch={false}>
                   <Button variant="outline">Cadastrar condomínio (Superadmin)</Button>
                 </Link>
               )}

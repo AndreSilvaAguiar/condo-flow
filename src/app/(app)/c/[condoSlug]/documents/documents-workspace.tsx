@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Download, FileText, Plus, Search, Trash2, Upload } from "lucide-react";
 import {
   deleteDocumentAction,
@@ -44,7 +43,6 @@ export function DocumentsWorkspace({
   isWritable: boolean;
   documents: DocumentListItem[];
 }) {
-  const router = useRouter();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | DocumentCategory>("all");
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -76,7 +74,6 @@ export function DocumentsWorkspace({
         setTitle("");
         setVersionLabel("1.0");
         setDescription("");
-        router.refresh();
         setUploadOpen(false);
       }
     });

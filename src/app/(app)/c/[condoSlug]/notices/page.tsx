@@ -18,7 +18,7 @@ export default async function NoticesPage({
   const ctx = await requireCondoContext(condoSlug);
   const supabase = await createSupabaseServerClient();
 
-  const [noticesRes, readsRes, unitsRes, publicWoRes] = await Promise.all([
+  const [noticesRes, unitsRes, publicWoRes] = await Promise.all([
     supabase
       .from("notices")
       .select(
@@ -36,21 +36,8 @@ export default async function NoticesPage({
       )
       .eq("condominium_id", ctx.condominium.id)
       .order("is_pinned", { ascending: false })
-      .order("published_at", { ascending: false }),
-    supabase
-      .from("notice_reads")
-      .select(
-        `
-        notice_id,
-        user_id,
-        unit_id,
-        read_at,
-        profile:profiles!notice_reads_user_id_fkey(full_name, email),
-        unit:units(identifier, block:blocks(name))
-      `
-      )
-      .eq("condominium_id", ctx.condominium.id)
-      .order("read_at", { ascending: false }),
+      .order("published_at", { ascending: false })
+      .limit(50),
     ctx.isAdmin
       ? supabase
           .from("units")
@@ -62,40 +49,79 @@ export default async function NoticesPage({
     supabase.rpc("get_public_work_orders", { p_condo_id: ctx.condominium.id }),
   ]);
 
+  const noticeIds = (noticesRes.data ?? []).map((n) => n.id as string);
   const readsByNotice = new Map<string, NoticeReadReceiptItem[]>();
-  for (const r of readsRes.data ?? []) {
-    const noticeId = r.notice_id as string;
-    const prof = Array.isArray(r.profile) ? r.profile[0] : r.profile;
-    const unitObj = Array.isArray(r.unit) ? r.unit[0] : r.unit;
-    const rawBlock = unitObj?.block;
-    const blockObj = Array.isArray(rawBlock) ? rawBlock[0] : rawBlock;
-    const unitLabel = unitObj
-      ? blockObj?.name
-        ? `${blockObj.name} — ${unitObj.identifier}`
-        : String(unitObj.identifier)
-      : null;
+  const myReadAtByNotice = new Map<string, string>();
 
-    const list = readsByNotice.get(noticeId) ?? [];
-    list.push({
-      userId: r.user_id as string,
-      userName: prof?.full_name || prof?.email || "Morador",
-      unitId: (r.unit_id as string | null) ?? null,
-      unitLabel,
-      readAt: r.read_at as string,
-    });
-    readsByNotice.set(noticeId, list);
+  if (noticeIds.length > 0) {
+    if (ctx.isAdmin) {
+      const { data: adminReads } = await supabase
+        .from("notice_reads")
+        .select(
+          `
+          notice_id,
+          user_id,
+          unit_id,
+          read_at,
+          profile:profiles!notice_reads_user_id_fkey(full_name, email),
+          unit:units(identifier, block:blocks(name))
+        `
+        )
+        .eq("condominium_id", ctx.condominium.id)
+        .in("notice_id", noticeIds)
+        .order("read_at", { ascending: false });
+
+      for (const r of adminReads ?? []) {
+        const noticeId = r.notice_id as string;
+        const userId = r.user_id as string;
+        const readAt = r.read_at as string;
+        if (userId === ctx.user.id) {
+          myReadAtByNotice.set(noticeId, readAt);
+        }
+
+        const prof = Array.isArray(r.profile) ? r.profile[0] : r.profile;
+        const unitObj = Array.isArray(r.unit) ? r.unit[0] : r.unit;
+        const rawBlock = unitObj?.block;
+        const blockObj = Array.isArray(rawBlock) ? rawBlock[0] : rawBlock;
+        const unitLabel = unitObj
+          ? blockObj?.name
+            ? `${blockObj.name} — ${unitObj.identifier}`
+            : String(unitObj.identifier)
+          : null;
+
+        const list = readsByNotice.get(noticeId) ?? [];
+        list.push({
+          userId,
+          userName: prof?.full_name || prof?.email || "Morador",
+          unitId: (r.unit_id as string | null) ?? null,
+          unitLabel,
+          readAt,
+        });
+        readsByNotice.set(noticeId, list);
+      }
+    } else {
+      const { data: myReads } = await supabase
+        .from("notice_reads")
+        .select("notice_id, read_at")
+        .eq("user_id", ctx.user.id)
+        .in("notice_id", noticeIds);
+
+      for (const r of myReads ?? []) {
+        myReadAtByNotice.set(r.notice_id as string, r.read_at as string);
+      }
+    }
   }
 
   const formattedNotices: NoticeListItem[] = (noticesRes.data ?? []).map((n) => {
     const author = Array.isArray(n.author) ? n.author[0] : n.author;
-    const reads = readsByNotice.get(n.id as string) ?? [];
-    const myRead = reads.find((r) => r.userId === ctx.user.id);
+    const noticeId = n.id as string;
+    const reads = ctx.isAdmin ? (readsByNotice.get(noticeId) ?? []) : [];
     const distinctUnits = new Set(
       reads.map((r) => r.unitId).filter((id): id is string => Boolean(id))
     );
 
     return {
-      id: n.id as string,
+      id: noticeId,
       title: n.title as string,
       body: n.body as string,
       category: (n.category as NoticeCategory) ?? "geral",
@@ -106,8 +132,8 @@ export default async function NoticesPage({
         : [],
       authorName: author?.full_name || author?.email || "Administração",
       publishedAt: n.published_at as string,
-      myReadAt: myRead?.readAt ?? null,
-      reads: ctx.isAdmin ? reads : [],
+      myReadAt: myReadAtByNotice.get(noticeId) ?? null,
+      reads,
       confirmedUnitsCount: distinctUnits.size,
     };
   });

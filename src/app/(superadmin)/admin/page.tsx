@@ -17,10 +17,15 @@ export default async function SuperadminPage() {
   const { supabase, profile } = await requireSuperadmin();
 
   const [plansRes, condosRes, unitsRes] = await Promise.all([
-    supabase.from("plans").select("*").order("max_units", { ascending: true }),
+    supabase
+      .from("plans")
+      .select("id, code, name, max_units, max_storage_mb, active")
+      .order("max_units", { ascending: true }),
     supabase
       .from("condominiums")
-      .select("*, plan:plans(id, name, max_units)")
+      .select(
+        "id, name, slug, join_code, status, plan_id, max_units_override, plan:plans(id, name, max_units)"
+      )
       .order("created_at", { ascending: false }),
     supabase.from("units").select("condominium_id").eq("active", true),
   ]);

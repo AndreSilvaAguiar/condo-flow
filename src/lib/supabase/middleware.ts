@@ -16,11 +16,23 @@ function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
+}
+
 export async function updateSession(request: NextRequest) {
   const response = NextResponse.next({ request });
 
   // Se o projeto ainda não foi conectado ao Supabase (.env.local), permite abrir a página de setup.
   if (!isSupabaseConfigured()) {
+    return response;
+  }
+
+  const { pathname } = request.nextUrl;
+  const isPublicOrRoot = pathname === "/" || isPublicPath(pathname);
+
+  // Visitantes sem cookie de sessão do Supabase em rotas públicas/raiz não precisam de roundtrip ao Auth.
+  if (isPublicOrRoot && !hasSupabaseAuthCookie(request)) {
     return response;
   }
 
@@ -46,9 +58,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
-  if (!user && !isPublicPath(pathname) && pathname !== "/") {
+  if (!user && !isPublicOrRoot) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);

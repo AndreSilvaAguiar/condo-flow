@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getUserActiveCondoMemberships,
   requireAuthenticatedUser,
@@ -15,13 +14,12 @@ import type {
   ProviderItem,
   WorkOrderListItem,
   WorkOrderQuoteItem,
-  WorkOrderUpdateItem,
 } from "@/app/(app)/c/[condoSlug]/work-orders/work-orders-workspace";
 import {
   ConsolidatedWorkOrdersClient,
   type ConsolidatedCondoItem,
 } from "@/app/(app)/work-orders/consolidated-work-orders";
-import type { Condominium } from "@/types/domain";
+import type { CondoStatus } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +28,18 @@ export default async function ConsolidatedWorkOrdersPage() {
   const activeMemberships = await getUserActiveCondoMemberships(user.id);
 
   // Coleta todos os condomínios onde o usuário é Síndico ou Subsíndico
-  const condoMap = new Map<string, Condominium>();
+  const condoMap = new Map<
+    string,
+    { id: string; slug: string; name: string; status: CondoStatus }
+  >();
   for (const m of activeMemberships) {
     if (m.role === "sindico" || m.role === "subsindico") {
-      condoMap.set(m.condominium.id, m.condominium);
+      condoMap.set(m.condominium.id, {
+        id: m.condominium.id,
+        slug: m.condominium.slug,
+        name: m.condominium.name,
+        status: m.condominium.status,
+      });
     }
   }
 
@@ -41,11 +47,16 @@ export default async function ConsolidatedWorkOrdersPage() {
   if (profile.is_superadmin) {
     const { data: allCondos } = await supabase
       .from("condominiums")
-      .select("*")
+      .select("id, slug, name, status")
       .order("name", { ascending: true });
-    for (const c of (allCondos ?? []) as Condominium[]) {
-      if (!condoMap.has(c.id)) {
-        condoMap.set(c.id, c);
+    for (const c of allCondos ?? []) {
+      if (!condoMap.has(c.id as string)) {
+        condoMap.set(c.id as string, {
+          id: c.id as string,
+          slug: c.slug as string,
+          name: c.name as string,
+          status: c.status as CondoStatus,
+        });
       }
     }
   }
@@ -61,9 +72,8 @@ export default async function ConsolidatedWorkOrdersPage() {
   const managedCondoIds = managedCondos.map((c) => c.id);
   const condoById = new Map(managedCondos.map((c) => [c.id, c]));
 
-  const serverSupabase = await createSupabaseServerClient();
-  const [ordersRes, providersRes, quotesRes, updatesRes] = await Promise.all([
-    serverSupabase
+  const [ordersRes, providersRes] = await Promise.all([
+    supabase
       .from("work_orders")
       .select(
         `
@@ -96,38 +106,29 @@ export default async function ConsolidatedWorkOrdersPage() {
       `
       )
       .in("condominium_id", managedCondoIds)
-      .order("created_at", { ascending: false }),
-    serverSupabase
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
       .from("service_providers")
       .select(
         "id, condominium_id, company_name, contact_name, specialty, phone, email, document_number, notes, active"
       )
       .in("condominium_id", managedCondoIds)
       .order("company_name", { ascending: true }),
-    serverSupabase
-      .from("work_order_quotes")
-      .select(
-        "id, work_order_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at"
-      )
-      .in("condominium_id", managedCondoIds)
-      .order("created_at", { ascending: false }),
-    serverSupabase
-      .from("work_order_updates")
-      .select(
-        `
-        id,
-        work_order_id,
-        previous_status,
-        new_status,
-        note,
-        attachment_paths,
-        created_at,
-        author:profiles!work_order_updates_author_id_fkey(full_name, email)
-      `
-      )
-      .in("condominium_id", managedCondoIds)
-      .order("created_at", { ascending: false }),
   ]);
+
+  const woIds = (ordersRes.data ?? []).map((wo) => wo.id as string);
+  const quotesRes =
+    woIds.length > 0
+      ? await supabase
+          .from("work_order_quotes")
+          .select(
+            "id, work_order_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at"
+          )
+          .in("condominium_id", managedCondoIds)
+          .in("work_order_id", woIds)
+          .order("created_at", { ascending: false })
+      : { data: [] };
 
   const providersByCondo: Record<string, ProviderItem[]> = {};
   for (const p of providersRes.data ?? []) {
@@ -166,27 +167,8 @@ export default async function ConsolidatedWorkOrdersPage() {
     quotesByWo.set(woId, list);
   }
 
-  const updatesByWo = new Map<string, WorkOrderUpdateItem[]>();
-  for (const row of updatesRes.data ?? []) {
-    const woId = row.work_order_id as string;
-    const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    const list = updatesByWo.get(woId) ?? [];
-    list.push({
-      id: row.id as string,
-      authorName: author?.full_name || author?.email || "Equipe",
-      previousStatus: (row.previous_status as WorkOrderStatus | null) ?? null,
-      newStatus: (row.new_status as WorkOrderStatus | null) ?? null,
-      note: row.note as string,
-      attachments: Array.isArray(row.attachment_paths)
-        ? (row.attachment_paths as WorkOrderAttachmentMeta[])
-        : [],
-      createdAt: row.created_at as string,
-    });
-    updatesByWo.set(woId, list);
-  }
-
   const workOrders: WorkOrderListItem[] = (ordersRes.data ?? [])
-    .map((wo) => {
+    .map((wo): WorkOrderListItem | null => {
       const condo = condoById.get(wo.condominium_id as string);
       if (!condo) return null;
       const prov = Array.isArray(wo.assigned_provider)
@@ -227,8 +209,8 @@ export default async function ConsolidatedWorkOrdersPage() {
         providerCompletedByName: (wo.provider_completed_by_name as string | null) ?? null,
         createdAt: wo.created_at as string,
         quotes: quotesByWo.get(wo.id as string) ?? [],
-        updates: updatesByWo.get(wo.id as string) ?? [],
-      } satisfies WorkOrderListItem;
+        updates: [],
+      };
     })
     .filter((item): item is WorkOrderListItem => item !== null);
 

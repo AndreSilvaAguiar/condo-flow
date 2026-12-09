@@ -37,12 +37,11 @@ export default async function UnitsPage({
           block_id,
           identifier,
           floor,
-          active,
           occupancy_status,
           owner_name,
           owner_email,
           owner_phone,
-          block:blocks(id, name)
+          block:blocks(name)
         `
         )
         .eq("condominium_id", ctx.condominium.id)

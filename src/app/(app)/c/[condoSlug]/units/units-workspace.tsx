@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Building, Building2, Layers, Pencil, Plus, Save, Search, Upload } from "lucide-react";
 import {
   createBlockAction,
@@ -20,6 +19,7 @@ import {
   type OccupancyStatus,
   type UnitResidentRole,
 } from "@/types/domain";
+import { formatPhoneMask } from "@/lib/input-masks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -58,7 +58,7 @@ function mapResidentsForForm(
     localKey: r.id,
     fullName: r.fullName,
     email: r.email ?? "",
-    phone: r.phone ?? "",
+    phone: formatPhoneMask(r.phone ?? ""),
     relationship:
       occupancy !== "rented" && r.relationship === "inquilino" ? "morador" : r.relationship,
     isResponsible: occupancy === "rented" ? r.isResponsible : false,
@@ -82,7 +82,6 @@ function UnitFormModalContent({
   onSuccess: () => void;
   onCancel: () => void;
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [state, setState] = useState<UnitsActionState>({});
 
@@ -93,7 +92,7 @@ function UnitFormModalContent({
     unit?.occupancyStatus ?? "owner_occupied"
   );
   const [ownerName, setOwnerName] = useState(unit?.ownerName ?? "");
-  const [ownerPhone, setOwnerPhone] = useState(unit?.ownerPhone ?? "");
+  const [ownerPhone, setOwnerPhone] = useState(formatPhoneMask(unit?.ownerPhone ?? ""));
   const [ownerEmail, setOwnerEmail] = useState(unit?.ownerEmail ?? "");
   const [residents, setResidents] = useState<EditableResidentRow[]>(() =>
     unit ? mapResidentsForForm(unit.occupancyStatus, unit.residents) : []
@@ -129,7 +128,6 @@ function UnitFormModalContent({
           : await updateUnitAction(condoSlug, {}, formData);
       setState(result);
       if (result.success) {
-        router.refresh();
         onSuccess();
       }
     });
@@ -223,8 +221,10 @@ function UnitFormModalContent({
             <Input
               id="unit-modal-owner-phone"
               name="ownerPhone"
+              type="tel"
+              inputMode="tel"
               value={ownerPhone}
-              onChange={(e) => setOwnerPhone(e.target.value)}
+              onChange={(e) => setOwnerPhone(formatPhoneMask(e.target.value))}
               placeholder="(11) 99999-9999"
               disabled={!isWritable}
             />
@@ -283,7 +283,6 @@ export function UnitsWorkspace({
   maxUnits: number;
   isWritable: boolean;
 }) {
-  const router = useRouter();
   const [search, setSearch] = useState("");
   const [blockFilter, setBlockFilter] = useState("all");
   const [occupancyFilter, setOccupancyFilter] = useState<"all" | OccupancyStatus>("all");
@@ -330,7 +329,6 @@ export function UnitsWorkspace({
       setBlockState(res);
       if (res.success) {
         setBlockName("");
-        router.refresh();
       }
     });
   }
@@ -343,7 +341,6 @@ export function UnitsWorkspace({
       setCsvState(res);
       if (res.success) {
         setCsvText("");
-        router.refresh();
       }
     });
   }

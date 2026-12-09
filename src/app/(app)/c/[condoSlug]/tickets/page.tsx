@@ -4,7 +4,6 @@ import {
   TicketsWorkspace,
   type PublicMaintenanceItem,
   type TicketListItem,
-  type TicketMessageItem,
 } from "@/app/(app)/c/[condoSlug]/tickets/tickets-workspace";
 import type { TicketAttachmentMeta } from "@/modules/tickets/schemas";
 import type { TicketCategory, TicketStatus } from "@/modules/tickets/workflow";
@@ -19,7 +18,7 @@ export default async function TicketsPage({
   const ctx = await requireCondoContext(condoSlug);
   const supabase = await createSupabaseServerClient();
 
-  const [ticketsRes, messagesRes, unitsRes, staffRes, linkedWosRes, publicBoardRes] =
+  const [ticketsRes, unitsRes, staffRes, linkedWosRes, publicBoardRes] =
     await Promise.all([
       supabase
         .from("tickets")
@@ -46,23 +45,8 @@ export default async function TicketsPage({
         `
         )
         .eq("condominium_id", ctx.condominium.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("ticket_messages")
-        .select(
-          `
-          id,
-          ticket_id,
-          author_id,
-          message,
-          attachment_paths,
-          is_internal_note,
-          created_at,
-          author:profiles!ticket_messages_author_id_fkey(full_name, email)
-        `
-        )
-        .eq("condominium_id", ctx.condominium.id)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: false })
+        .limit(100),
       ctx.isStaff
         ? supabase
             .from("units")
@@ -88,25 +72,6 @@ export default async function TicketsPage({
         : Promise.resolve({ data: [] }),
       supabase.rpc("get_public_maintenance_board", { p_condo_id: ctx.condominium.id }),
     ]);
-
-  const messagesByTicket = new Map<string, TicketMessageItem[]>();
-  for (const row of messagesRes.data ?? []) {
-    const tid = row.ticket_id as string;
-    const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    const list = messagesByTicket.get(tid) ?? [];
-    list.push({
-      id: row.id as string,
-      authorId: row.author_id as string,
-      authorName: author?.full_name || author?.email || "Usuário",
-      message: row.message as string,
-      attachments: Array.isArray(row.attachment_paths)
-        ? (row.attachment_paths as TicketAttachmentMeta[])
-        : [],
-      isInternalNote: Boolean(row.is_internal_note),
-      createdAt: row.created_at as string,
-    });
-    messagesByTicket.set(tid, list);
-  }
 
   const woCodeByTicket = new Map<string, string>();
   for (const wo of linkedWosRes.data ?? []) {
@@ -149,7 +114,7 @@ export default async function TicketsPage({
       resolvedAt: (t.resolved_at as string | null) ?? null,
       createdAt: t.created_at as string,
       linkedWorkOrderCode: woCodeByTicket.get(t.id as string) ?? null,
-      messages: messagesByTicket.get(t.id as string) ?? [],
+      messages: [],
     };
   });
 

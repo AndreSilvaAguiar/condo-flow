@@ -18,6 +18,7 @@ import {
   respondOfferSchema,
   selectWinningQuoteSchema,
   startExecutionSchema,
+  updateProviderSchema,
   updateWorkOrderStatusSchema,
   type WorkOrderAttachmentMeta,
 } from "@/modules/work-orders/schemas";
@@ -97,7 +98,70 @@ export async function createProviderAction(
   });
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
   return { success: `Prestador "${provider.company_name}" cadastrado.` };
+}
+
+export async function updateProviderAction(
+  condoSlug: string,
+  _prev: WorkOrderActionState,
+  formData: FormData
+): Promise<WorkOrderActionState> {
+  const ctx = await requireCondoContext(condoSlug);
+  if (!ctx.isAdmin) return { error: "Apenas síndico ou subsíndico pode editar prestadores." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
+
+  const parsed = updateProviderSchema.safeParse({
+    providerId: formData.get("providerId")?.toString() ?? "",
+    companyName: formData.get("companyName"),
+    contactName: formData.get("contactName")?.toString() ?? "",
+    specialty: formData.get("specialty")?.toString() || "predial",
+    phone: formData.get("phone")?.toString() ?? "",
+    email: formData.get("email")?.toString() ?? "",
+    documentNumber: formData.get("documentNumber")?.toString() ?? "",
+    notes: formData.get("notes")?.toString() ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Verifique os dados do prestador." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: provider, error } = await supabase
+    .from("service_providers")
+    .update({
+      company_name: parsed.data.companyName,
+      contact_name: parsed.data.contactName || null,
+      specialty: parsed.data.specialty,
+      phone: parsed.data.phone || null,
+      email: parsed.data.email ? parsed.data.email.toLowerCase() : null,
+      document_number: parsed.data.documentNumber || null,
+      notes: parsed.data.notes || null,
+    })
+    .eq("id", parsed.data.providerId)
+    .eq("condominium_id", ctx.condominium.id)
+    .select("id, company_name")
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!provider) {
+    return { error: "Prestador não encontrado ou sem permissão para edição." };
+  }
+
+  await recordAuditLog({
+    condominiumId: ctx.condominium.id,
+    actorId: ctx.user.id,
+    action: "service_provider.updated",
+    entityType: "service_provider",
+    entityId: provider.id,
+    metadata: { company_name: provider.company_name, specialty: parsed.data.specialty },
+  });
+
+  revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
+  return { success: `Prestador "${provider.company_name}" atualizado.` };
 }
 
 export async function toggleProviderActiveAction(
@@ -122,6 +186,7 @@ export async function toggleProviderActiveAction(
   if (error) return { error: error.message };
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
   return { success: nextActive ? "Prestador reativado." : "Prestador desativado." };
 }
 
@@ -131,6 +196,9 @@ async function uploadWorkOrderFiles(
   files: File[],
   useAdminStorage = false
 ): Promise<{ ok: true; uploaded: WorkOrderAttachmentMeta[] } | { ok: false; error: string }> {
+  if (files.length === 0) {
+    return { ok: true, uploaded: [] };
+  }
   if (files.length > 3) {
     return { ok: false, error: "Envie no máximo 3 fotos/arquivos por vez." };
   }
@@ -152,29 +220,48 @@ async function uploadWorkOrderFiles(
   const storageClient = useAdminStorage
     ? createSupabaseAdminClient()
     : await createSupabaseServerClient();
-  const uploaded: WorkOrderAttachmentMeta[] = [];
 
-  for (const item of resolvedFiles) {
-    const storagePath = buildTenantStoragePath({
-      condominiumId,
-      entityId: workOrderId,
-      fileName: item.fileName,
-    });
-    const buffer = Buffer.from(await item.file.arrayBuffer());
-    const { error } = await storageClient.storage
-      .from("condo-work-orders")
-      .upload(storagePath, buffer, { contentType: item.contentType, upsert: false });
+  const results = await Promise.allSettled(
+    resolvedFiles.map(async (item): Promise<WorkOrderAttachmentMeta> => {
+      const storagePath = buildTenantStoragePath({
+        condominiumId,
+        entityId: workOrderId,
+        fileName: item.fileName,
+      });
+      const buffer = Buffer.from(await item.file.arrayBuffer());
+      const { error } = await storageClient.storage
+        .from("condo-work-orders")
+        .upload(storagePath, buffer, { contentType: item.contentType, upsert: false });
 
-    if (error) {
-      if (uploaded.length > 0) {
-        await storageClient.storage
-          .from("condo-work-orders")
-          .remove(uploaded.map((u) => u.path));
+      if (error) {
+        throw new Error(`Falha ao enviar "${item.fileName}": ${error.message}`);
       }
-      return { ok: false, error: `Falha ao enviar "${item.fileName}": ${error.message}` };
-    }
 
-    uploaded.push({ path: storagePath, name: item.fileName, size: item.file.size });
+      return { path: storagePath, name: item.fileName, size: item.file.size };
+    })
+  );
+
+  const uploaded: WorkOrderAttachmentMeta[] = [];
+  let firstError: string | null = null;
+
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      uploaded.push(result.value);
+    } else if (!firstError) {
+      firstError =
+        result.reason instanceof Error
+          ? result.reason.message
+          : "Falha ao enviar um ou mais arquivos.";
+    }
+  }
+
+  if (firstError) {
+    if (uploaded.length > 0) {
+      await storageClient.storage
+        .from("condo-work-orders")
+        .remove(uploaded.map((u) => u.path));
+    }
+    return { ok: false, error: firstError };
   }
 
   return { ok: true, uploaded };
@@ -217,6 +304,23 @@ export async function createWorkOrderAction(
     return { error: "Valor estipulado excede o limite suportado." };
   }
 
+  const supabase = await createSupabaseServerClient();
+
+  let verifiedProviderId: string | null = null;
+  if (parsed.data.providerId) {
+    const { data: existingProvider } = await supabase
+      .from("service_providers")
+      .select("id")
+      .eq("id", parsed.data.providerId)
+      .eq("condominium_id", ctx.condominium.id)
+      .maybeSingle();
+
+    if (!existingProvider) {
+      return { error: "Prestador selecionado não encontrado neste condomínio." };
+    }
+    verifiedProviderId = existingProvider.id as string;
+  }
+
   const workOrderId = crypto.randomUUID();
   const uploadRes = await uploadWorkOrderFiles(
     ctx.condominium.id,
@@ -227,13 +331,12 @@ export async function createWorkOrderAction(
   if (!uploadRes.ok) return { error: uploadRes.error };
 
   const code = generateWorkOrderCode();
-  const supabase = await createSupabaseServerClient();
 
   // Determina prestadores alvo caso dispatchNow esteja ativo (somente síndico/subsíndico cria ofertas)
   let targetProviderIds: string[] = [];
   if (parsed.data.dispatchNow && ctx.isAdmin) {
-    if (parsed.data.dispatchMode === "directed" && parsed.data.providerId) {
-      targetProviderIds = [parsed.data.providerId];
+    if (parsed.data.dispatchMode === "directed" && verifiedProviderId) {
+      targetProviderIds = [verifiedProviderId];
     } else if (parsed.data.dispatchMode === "open_pool") {
       const { data: matchingProviders } = await supabase
         .from("service_providers")
@@ -257,7 +360,7 @@ export async function createWorkOrderAction(
     location: parsed.data.location || null,
     priority: parsed.data.priority,
     dispatch_mode: parsed.data.dispatchMode,
-    assigned_provider_id: null,
+    assigned_provider_id: verifiedProviderId,
     status: initialStatus,
     due_date: parsed.data.dueDate || null,
     estimated_cost_cents: estimatedCostCents,
@@ -313,6 +416,7 @@ export async function createWorkOrderAction(
       category: parsed.data.category,
       priority: parsed.data.priority,
       dispatch_mode: parsed.data.dispatchMode,
+      assigned_provider_id: verifiedProviderId,
       offers_dispatched: targetProviderIds.length,
     },
   });
@@ -421,6 +525,7 @@ export async function dispatchWorkOrderAction(
   });
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
   revalidatePath(`/c/${condoSlug}/notices`);
   return { success: `OS ${wo.code} disponibilizada para ${providerIds.length} prestador(es).` };
 }
@@ -560,6 +665,7 @@ export async function respondOfferAction(
   });
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
   revalidatePath(`/c/${condoSlug}/notices`);
   return {
     success:

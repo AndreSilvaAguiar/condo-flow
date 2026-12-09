@@ -163,7 +163,8 @@ export async function providerFinalizeWorkOrderAction(
   }
 
   const parsed = providerFinalizeWorkOrderSchema.safeParse({
-    completedByName: formData.get("completedByName"),
+    attendantName: formData.get("attendantName"),
+    providerCompanyName: formData.get("providerCompanyName")?.toString() ?? "",
     recordedAt: formData.get("recordedAt"),
     completionNotes: formData.get("completionNotes"),
   });
@@ -204,11 +205,13 @@ export async function providerFinalizeWorkOrderAction(
       code,
       status,
       created_by,
+      assigned_provider_id,
       before_photo_paths,
       after_photo_paths,
       provider_access_enabled,
       provider_access_pin_hash,
-      condominium:condominiums(slug, status)
+      condominium:condominiums(slug, status),
+      assigned_provider:service_providers(company_name)
     `
     )
     .eq("id", session.workOrderId)
@@ -233,6 +236,28 @@ export async function providerFinalizeWorkOrderAction(
   if (condoObj?.status === "suspended") {
     return { error: "Condomínio temporariamente suspenso." };
   }
+
+  const assignedProviderObj = Array.isArray(wo.assigned_provider)
+    ? wo.assigned_provider[0]
+    : wo.assigned_provider;
+  const assignedProviderName =
+    typeof assignedProviderObj?.company_name === "string" &&
+    assignedProviderObj.company_name.trim().length > 0
+      ? assignedProviderObj.company_name.trim()
+      : null;
+
+  const submittedCompanyName = (parsed.data.providerCompanyName ?? "").trim();
+  if (!assignedProviderName && submittedCompanyName.length < 2) {
+    return {
+      error: "Informe o nome da empresa ou prestador responsável pelo atendimento.",
+    };
+  }
+
+  const officialCompanyName = assignedProviderName ?? submittedCompanyName;
+  const attendantName = parsed.data.attendantName.trim();
+  const storedCompletedByName = assignedProviderName
+    ? attendantName
+    : `${officialCompanyName} — Técnico: ${attendantName}`;
 
   const uploadedBefore: WorkOrderAttachmentMeta[] = [];
   const uploadedAfter: WorkOrderAttachmentMeta[] = [];
@@ -292,7 +317,7 @@ export async function providerFinalizeWorkOrderAction(
       completed_at: new Date().toISOString(),
       provider_recorded_at: recordedIso,
       provider_completion_notes: parsed.data.completionNotes,
-      provider_completed_by_name: parsed.data.completedByName,
+      provider_completed_by_name: storedCompletedByName,
       provider_access_enabled: false,
       before_photo_paths: [...existingBefore, ...uploadedBefore],
       after_photo_paths: [...existingAfter, ...uploadedAfter],
@@ -309,7 +334,7 @@ export async function providerFinalizeWorkOrderAction(
     author_id: wo.created_by,
     previous_status: wo.status,
     new_status: "completed",
-    note: `[Finalizado pelo prestador: ${parsed.data.completedByName}] ${parsed.data.completionNotes}`,
+    note: `[Finalizado pelo prestador: ${officialCompanyName} | Funcionário: ${attendantName}] ${parsed.data.completionNotes}`,
     attachment_paths: [...uploadedBefore, ...uploadedAfter],
   });
 
@@ -321,7 +346,9 @@ export async function providerFinalizeWorkOrderAction(
     entityId: wo.id,
     metadata: {
       code: wo.code,
-      completed_by_name: parsed.data.completedByName,
+      provider_company_name: officialCompanyName,
+      attendant_name: attendantName,
+      completed_by_name: storedCompletedByName,
       recorded_at: recordedIso,
       before_photos: uploadedBefore.length,
       after_photos: uploadedAfter.length,

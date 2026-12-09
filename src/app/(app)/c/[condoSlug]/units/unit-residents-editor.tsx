@@ -2,6 +2,7 @@
 
 import { Plus, ShieldCheck, Trash2 } from "lucide-react";
 import type { OccupancyStatus, UnitResidentRole } from "@/types/domain";
+import { formatPhoneMask } from "@/lib/input-masks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/form-fields";
@@ -237,8 +238,12 @@ export function UnitResidentsEditor({
                 <div>
                   <Label className="text-xs">Telefone / WhatsApp</Label>
                   <Input
+                    type="tel"
+                    inputMode="tel"
                     value={res.phone}
-                    onChange={(e) => handleUpdate(res.localKey, { phone: e.target.value })}
+                    onChange={(e) =>
+                      handleUpdate(res.localKey, { phone: formatPhoneMask(e.target.value) })
+                    }
                     placeholder="(11) 98888-8888"
                     disabled={disabled}
                   />

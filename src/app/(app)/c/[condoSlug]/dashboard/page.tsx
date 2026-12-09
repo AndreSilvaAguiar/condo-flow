@@ -75,7 +75,7 @@ export default async function CondoDashboardPage({
             </CardHeader>
             <CardContent className="flex items-center justify-between gap-2">
               <p className="text-xs text-slate-500">Plano: {planRes.data?.name ?? "Padrão"}</p>
-              <Link href={`${base}/units`}>
+              <Link href={`${base}/units`} prefetch={false}>
                 <Button size="sm" variant="outline">Gerir unidades</Button>
               </Link>
             </CardContent>
@@ -87,7 +87,7 @@ export default async function CondoDashboardPage({
               <CardTitle className="text-2xl">{pendingCount}</CardTitle>
             </CardHeader>
             <CardContent>
-              <Link href={`${base}/residents?tab=pending`}>
+              <Link href={`${base}/residents?tab=pending`} prefetch={false}>
                 <Button size="sm" variant={pendingCount > 0 ? "default" : "outline"}>
                   {pendingCount > 0 ? "Revisar aprovações" : "Ver acessos"}
                 </Button>
@@ -101,7 +101,7 @@ export default async function CondoDashboardPage({
               <CardTitle className="text-base">Gestão e convites</CardTitle>
             </CardHeader>
             <CardContent>
-              <Link href={`${base}/residents`}>
+              <Link href={`${base}/residents`} prefetch={false}>
                 <Button size="sm" variant="secondary">
                   <Users className="h-4 w-4" />
                   Moradores & Acessos
@@ -143,7 +143,7 @@ export default async function CondoDashboardPage({
           Módulos do condomínio
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link href={`${base}/notices`}>
+          <Link href={`${base}/notices`} prefetch={false}>
             <Card className="h-full transition hover:border-teal-500">
               <CardHeader>
                 <Bell className="mb-1 h-5 w-5 text-teal-700" />
@@ -153,7 +153,7 @@ export default async function CondoDashboardPage({
             </Card>
           </Link>
 
-          <Link href={`${base}/documents`}>
+          <Link href={`${base}/documents`} prefetch={false}>
             <Card className="h-full transition hover:border-teal-500">
               <CardHeader>
                 <FileText className="mb-1 h-5 w-5 text-teal-700" />
@@ -163,7 +163,7 @@ export default async function CondoDashboardPage({
             </Card>
           </Link>
 
-          <Link href={`${base}/tickets`}>
+          <Link href={`${base}/tickets`} prefetch={false}>
             <Card className="h-full transition hover:border-teal-500">
               <CardHeader>
                 <Wrench className="mb-1 h-5 w-5 text-teal-700" />
@@ -174,7 +174,7 @@ export default async function CondoDashboardPage({
           </Link>
 
           {ctx.isStaff && (
-            <Link href={`${base}/work-orders`}>
+            <Link href={`${base}/work-orders`} prefetch={false}>
               <Card className="h-full transition hover:border-teal-500">
                 <CardHeader>
                   <ClipboardList className="mb-1 h-5 w-5 text-teal-700" />
@@ -187,7 +187,7 @@ export default async function CondoDashboardPage({
             </Link>
           )}
 
-          <Link href={`${base}/reservations`}>
+          <Link href={`${base}/reservations`} prefetch={false}>
             <Card className="h-full transition hover:border-teal-500">
               <CardHeader>
                 <CalendarDays className="mb-1 h-5 w-5 text-teal-700" />
@@ -198,7 +198,7 @@ export default async function CondoDashboardPage({
           </Link>
 
           {ctx.primaryRole !== "zelador" && (
-            <Link href={`${base}/finance`}>
+            <Link href={`${base}/finance`} prefetch={false}>
               <Card className="h-full transition hover:border-teal-500">
                 <CardHeader>
                   <Receipt className="mb-1 h-5 w-5 text-teal-700" />

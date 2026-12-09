@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   Briefcase,
   CheckCircle2,
@@ -11,6 +10,7 @@ import {
   KeyRound,
   MessageCircle,
   Paperclip,
+  Pencil,
   Play,
   Plus,
   Search,
@@ -30,6 +30,7 @@ import {
   selectWinningQuoteAction,
   startWorkOrderExecutionAction,
   toggleProviderActiveAction,
+  updateProviderAction,
   updateWorkOrderStatusAction,
   type WorkOrderActionState,
 } from "@/app/(app)/c/[condoSlug]/work-orders/actions";
@@ -55,6 +56,7 @@ import {
   validateTotalUploadPayload,
 } from "@/lib/client-image";
 import { cn, formatDateTimeBR } from "@/lib/utils";
+import { formatCpfCnpjMask, formatPhoneMask } from "@/lib/input-masks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -168,6 +170,30 @@ export function QuotesProgressBadge({ wo }: { wo: WorkOrderListItem }) {
   );
 }
 
+function parseProviderReceiptInfo(
+  assignedProviderName: string | null,
+  providerCompletedByName: string | null
+): { companyName: string | null; attendantName: string | null } {
+  const completedRaw = providerCompletedByName?.trim() || null;
+  if (assignedProviderName) {
+    return {
+      companyName: assignedProviderName,
+      attendantName: completedRaw,
+    };
+  }
+  if (completedRaw) {
+    const sep = " — Técnico: ";
+    const idx = completedRaw.indexOf(sep);
+    if (idx !== -1) {
+      const company = completedRaw.slice(0, idx).trim() || null;
+      const attendant = completedRaw.slice(idx + sep.length).trim() || null;
+      return { companyName: company, attendantName: attendant };
+    }
+    return { companyName: null, attendantName: completedRaw };
+  }
+  return { companyName: null, attendantName: null };
+}
+
 function BrlCurrencyInput({
   id,
   name,
@@ -271,15 +297,89 @@ export function ManageWorkOrderModalBody({
   isWritable: boolean;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [section, setSection] = useState<"quotes" | "provider" | "status" | "timeline">(
     wo.status === "open" ? "quotes" : "provider"
   );
 
+  // Carregamento sob demanda de histórico (updates) e sincronização de orçamentos
+  const [updates, setUpdates] = useState<WorkOrderUpdateItem[]>(wo.updates);
+  const [quotes, setQuotes] = useState<WorkOrderQuoteItem[]>(wo.quotes);
+  const [detailsLoading, setDetailsLoading] = useState(true);
+  const [detailsLoaded, setDetailsLoaded] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const detailsAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setQuotes(wo.quotes);
+  }, [wo.quotes]);
+
+  const loadDetails = useCallback(
+    async (options?: { silent?: boolean }) => {
+      detailsAbortRef.current?.abort();
+      const controller = new AbortController();
+      detailsAbortRef.current = controller;
+
+      if (!options?.silent) {
+        setDetailsLoading(true);
+      }
+      setDetailsError(null);
+
+      try {
+        const response = await fetch(`/api/work-orders/${encodeURIComponent(wo.id)}/details`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error("Não foi possível carregar o histórico da OS.");
+        }
+        const data = (await response.json()) as {
+          updates?: WorkOrderUpdateItem[];
+          quotes?: WorkOrderQuoteItem[];
+        };
+        if (controller.signal.aborted) return;
+        if (Array.isArray(data.updates)) {
+          setUpdates(data.updates);
+        }
+        if (isAdmin && Array.isArray(data.quotes)) {
+          setQuotes(data.quotes);
+        }
+        setDetailsLoaded(true);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setDetailsError(
+          err instanceof Error ? err.message : "Erro ao carregar o histórico da OS."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setDetailsLoading(false);
+        }
+      }
+    },
+    [wo.id, isAdmin]
+  );
+
+  useEffect(() => {
+    void loadDetails();
+    return () => {
+      detailsAbortRef.current?.abort();
+    };
+  }, [loadDetails]);
+
   // Estado: Anexar / excluir orçamento
+  const sortedProviders = useMemo(() => {
+    return [...providers].sort((a, b) => {
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      return a.companyName.localeCompare(b.companyName, "pt-BR");
+    });
+  }, [providers]);
+  const hasRegisteredProviders = sortedProviders.length > 0;
+
   const quoteFileInputRef = useRef<HTMLInputElement>(null);
   const [quoteFileInputKey, setQuoteFileInputKey] = useState(0);
-  const [supplierName, setSupplierName] = useState("");
+  const [supplierChoice, setSupplierChoice] = useState(
+    providers.length > 0 ? "" : "__custom__"
+  );
+  const [customSupplierName, setCustomSupplierName] = useState("");
   const [quoteAmount, setQuoteAmount] = useState("");
   const [quoteSelected, setQuoteSelected] = useState(false);
   const [selectedQuoteFile, setSelectedQuoteFile] = useState<File | null>(null);
@@ -300,13 +400,24 @@ export function ManageWorkOrderModalBody({
   const [execPending, startExecTransition] = useTransition();
 
   // Estado: Senha + WhatsApp do prestador
-  const [whatsappPhone, setWhatsappPhone] = useState(wo.assignedProviderPhone ?? "");
+  const [whatsappPhone, setWhatsappPhone] = useState(
+    wo.assignedProviderPhone ? formatPhoneMask(wo.assignedProviderPhone) : ""
+  );
   const [pinState, setPinState] = useState<WorkOrderActionState>({});
   const [pinPending, startPinTransition] = useTransition();
+
+  const receiptInfo = parseProviderReceiptInfo(
+    wo.assignedProviderName,
+    wo.providerCompletedByName
+  );
 
   // Estado: Status manual & mural
   const allowedNext = [wo.status, ...ALLOWED_WORK_ORDER_TRANSITIONS[wo.status]];
   const [nextStatus, setNextStatus] = useState<WorkOrderStatus>(wo.status);
+
+  useEffect(() => {
+    setNextStatus(wo.status);
+  }, [wo.status]);
   const [note, setNote] = useState("");
   const [finalCost, setFinalCost] = useState(
     wo.finalCostCents !== null ? formatBrlInputMask(String(wo.finalCostCents)) : ""
@@ -332,7 +443,18 @@ export function ManageWorkOrderModalBody({
       return;
     }
 
-    const currentSupplierName = supplierName;
+    const currentSupplierName =
+      !hasRegisteredProviders || supplierChoice === "__custom__"
+        ? customSupplierName.trim()
+        : (providers.find((p) => p.id === supplierChoice)?.companyName ?? "").trim();
+
+    if (!currentSupplierName) {
+      setQuoteState({
+        error: "Selecione um fornecedor cadastrado ou informe o nome do fornecedor.",
+      });
+      return;
+    }
+
     const currentQuoteAmount = quoteAmount;
     const currentQuoteSelected = quoteSelected;
     setQuoteState({});
@@ -356,7 +478,8 @@ export function ManageWorkOrderModalBody({
         const res = await addWorkOrderQuoteAction(condoSlug, {}, formData);
         setQuoteState(res);
         if (res.success) {
-          setSupplierName("");
+          setSupplierChoice(hasRegisteredProviders ? "" : "__custom__");
+          setCustomSupplierName("");
           setQuoteAmount("");
           setQuoteSelected(false);
           setSelectedQuoteFile(null);
@@ -364,7 +487,7 @@ export function ManageWorkOrderModalBody({
             quoteFileInputRef.current.value = "";
           }
           setQuoteFileInputKey((k) => k + 1);
-          router.refresh();
+          void loadDetails({ silent: true });
         }
       } catch (err) {
         setQuoteState({
@@ -388,7 +511,7 @@ export function ManageWorkOrderModalBody({
         const res = await deleteWorkOrderQuoteAction(condoSlug, fd);
         setQuoteState(res);
         if (res.success) {
-          router.refresh();
+          void loadDetails({ silent: true });
         }
       } catch (err) {
         setQuoteState({
@@ -414,7 +537,7 @@ export function ManageWorkOrderModalBody({
         const res = await selectWinningQuoteAction(condoSlug, fd);
         setQuoteState(res);
         if (res.success) {
-          router.refresh();
+          void loadDetails({ silent: true });
         }
       } catch (err) {
         setQuoteState({
@@ -440,9 +563,6 @@ export function ManageWorkOrderModalBody({
         fd.set("filePath", filePath);
         const res = await deleteWorkOrderPhotoAction(condoSlug, fd);
         setPhotoState(res);
-        if (res.success) {
-          router.refresh();
-        }
       } catch (err) {
         setPhotoState({
           error:
@@ -467,7 +587,7 @@ export function ManageWorkOrderModalBody({
         setExecState(res);
         if (res.success) {
           setSection("provider");
-          router.refresh();
+          void loadDetails({ silent: true });
         }
       } catch (err) {
         setExecState({
@@ -489,7 +609,6 @@ export function ManageWorkOrderModalBody({
       try {
         const res = await generateProviderPinAction(condoSlug, {}, formData);
         setPinState(res);
-        if (res.success) router.refresh();
       } catch (err) {
         setPinState({
           error:
@@ -515,7 +634,7 @@ export function ManageWorkOrderModalBody({
         setStatusState(res);
         if (res.success) {
           setNote("");
-          router.refresh();
+          void loadDetails({ silent: true });
         }
       } catch (err) {
         setStatusState({
@@ -543,7 +662,7 @@ export function ManageWorkOrderModalBody({
           <Badge variant={priorityBadgeVariant(wo.priority)}>
             Prioridade {WORK_ORDER_PRIORITY_LABELS[wo.priority]}
           </Badge>
-          <QuotesProgressBadge wo={wo} />
+          <QuotesProgressBadge wo={{ ...wo, quotes }} />
         </div>
         <p className="pt-1 text-sm font-semibold text-slate-900">{wo.title}</p>
         <p className="whitespace-pre-line text-slate-700">{wo.description}</p>
@@ -570,7 +689,7 @@ export function ManageWorkOrderModalBody({
                 : "border-transparent text-slate-500 hover:text-slate-800"
             )}
           >
-            Orçamentos & Execução ({wo.quotes.length}/{REQUIRED_QUOTES_COUNT})
+            Orçamentos & Execução ({quotes.length}/{REQUIRED_QUOTES_COUNT})
           </button>
         )}
         <button
@@ -607,7 +726,10 @@ export function ManageWorkOrderModalBody({
               : "border-transparent text-slate-500 hover:text-slate-800"
           )}
         >
-          Histórico ({wo.updates.length})
+          Histórico{" "}
+          {detailsLoading && !detailsLoaded && updates.length === 0
+            ? "(...)"
+            : `(${updates.length})`}
         </button>
       </div>
 
@@ -618,21 +740,21 @@ export function ManageWorkOrderModalBody({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase text-slate-500">
-                Orçamentos anexados ({wo.quotes.length} de {REQUIRED_QUOTES_COUNT})
+                Orçamentos anexados ({quotes.length} de {REQUIRED_QUOTES_COUNT})
               </p>
               {wo.quoteWaiverReason && (
                 <Badge variant="default">Dispensa registrada</Badge>
               )}
             </div>
 
-            {wo.quotes.length === 0 ? (
+            {quotes.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
                 Nenhum orçamento anexado ainda. Anexe 3 orçamentos ou informe a justificativa de
                 dispensa abaixo para avançar para <strong>Em Execução</strong>.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                {wo.quotes.map((q) => (
+                {quotes.map((q) => (
                   <div
                     key={q.id}
                     className={cn(
@@ -730,16 +852,58 @@ export function ManageWorkOrderModalBody({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <Label htmlFor="quote-supplier" className="text-xs">Fornecedor / Empresa *</Label>
-                <Input
-                  id="quote-supplier"
-                  name="supplierName"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  placeholder="Ex.: EletroPredial"
-                  required
-                  disabled={!isWritable || quotePending}
-                />
+                <Label htmlFor="quote-supplier" className="text-xs">
+                  Fornecedor / Empresa *
+                </Label>
+                {hasRegisteredProviders ? (
+                  <div className="space-y-2">
+                    <Select
+                      id="quote-supplier"
+                      value={supplierChoice}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSupplierChoice(val);
+                        if (val !== "__custom__") {
+                          setCustomSupplierName("");
+                        }
+                      }}
+                      required
+                      disabled={!isWritable || quotePending}
+                    >
+                      <option value="">Selecione um fornecedor cadastrado...</option>
+                      {sortedProviders.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.companyName}
+                          {p.active ? "" : " (inativo)"}
+                        </option>
+                      ))}
+                      <option value="__custom__">
+                        Outro fornecedor (sem cadastro — digitar)...
+                      </option>
+                    </Select>
+                    {supplierChoice === "__custom__" && (
+                      <Input
+                        id="quote-supplier-custom"
+                        name="supplierName"
+                        value={customSupplierName}
+                        onChange={(e) => setCustomSupplierName(e.target.value)}
+                        placeholder="Digite o nome do fornecedor terceiro"
+                        required
+                        disabled={!isWritable || quotePending}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <Input
+                    id="quote-supplier"
+                    name="supplierName"
+                    value={customSupplierName}
+                    onChange={(e) => setCustomSupplierName(e.target.value)}
+                    placeholder="Ex.: EletroPredial"
+                    required
+                    disabled={!isWritable || quotePending}
+                  />
+                )}
               </div>
               <div>
                 <Label htmlFor="quote-amount" className="text-xs">Valor do orçamento (R$)</Label>
@@ -837,18 +1001,18 @@ export function ManageWorkOrderModalBody({
                     <option value="">Selecionar depois / prestador avulso</option>
                     {activeProviders.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.companyName} {p.phone ? `(${p.phone})` : ""}
+                        {p.companyName} {p.phone ? `(${formatPhoneMask(p.phone)})` : ""}
                       </option>
                     ))}
                   </Select>
                 </div>
               )}
 
-              {wo.quotes.length < REQUIRED_QUOTES_COUNT && (
+              {quotes.length < REQUIRED_QUOTES_COUNT && (
                 <div>
                   <Label htmlFor="waiver-reason" className="text-xs">
                     Justificativa de dispensa dos 3 orçamentos (obrigatória enquanto houver{" "}
-                    {wo.quotes.length}/{REQUIRED_QUOTES_COUNT} orçamentos)
+                    {quotes.length}/{REQUIRED_QUOTES_COUNT} orçamentos)
                   </Label>
                   <Textarea
                     id="waiver-reason"
@@ -958,8 +1122,10 @@ export function ManageWorkOrderModalBody({
                   <Input
                     id="wa-phone"
                     name="whatsappPhone"
+                    type="tel"
+                    inputMode="tel"
                     value={whatsappPhone}
-                    onChange={(e) => setWhatsappPhone(e.target.value)}
+                    onChange={(e) => setWhatsappPhone(formatPhoneMask(e.target.value))}
                     placeholder="Ex.: (11) 99999-9999"
                     disabled={!isWritable}
                   />
@@ -990,10 +1156,19 @@ export function ManageWorkOrderModalBody({
               )}
             </div>
 
-            {wo.providerCompletedByName && (
-              <p className="text-slate-700">
-                <strong>Finalizado por:</strong> {wo.providerCompletedByName}
-              </p>
+            {(receiptInfo.companyName || receiptInfo.attendantName) && (
+              <div className="space-y-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-slate-700">
+                {receiptInfo.companyName && (
+                  <p>
+                    <strong>Prestador / Empresa:</strong> {receiptInfo.companyName}
+                  </p>
+                )}
+                {receiptInfo.attendantName && (
+                  <p>
+                    <strong>Funcionário que atendeu:</strong> {receiptInfo.attendantName}
+                  </p>
+                )}
+              </div>
             )}
 
             {wo.providerCompletionNotes ? (
@@ -1200,7 +1375,6 @@ export function ManageWorkOrderModalBody({
                         setStatusState(res);
                         return;
                       }
-                      router.refresh();
                       onClose();
                     } catch (err) {
                       setStatusState({
@@ -1235,10 +1409,39 @@ export function ManageWorkOrderModalBody({
       {/* ABA 4: Histórico */}
       {section === "timeline" && (
         <div className="space-y-2.5">
-          {wo.updates.length === 0 ? (
+          {detailsError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <span>{detailsError}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void loadDetails()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
+          {detailsLoading && !detailsLoaded && updates.length === 0 ? (
+            <div className="space-y-2.5" role="status" aria-label="Carregando histórico da OS">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200" />
+                    <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200" />
+                  </div>
+                  <div className="h-3 w-4/5 animate-pulse rounded-xl bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          ) : updates.length === 0 ? (
             <p className="text-xs text-slate-500">Nenhuma atualização registrada ainda.</p>
           ) : (
-            wo.updates.map((upd) => (
+            updates.map((upd) => (
               <div
                 key={upd.id}
                 className="space-y-1 rounded-lg border border-slate-200 bg-white p-3 text-xs"
@@ -1281,7 +1484,6 @@ export function WorkOrdersWorkspace({
   providers: ProviderItem[];
   locationOptions: WorkOrderLocationOptions;
 }) {
-  const router = useRouter();
   const [tab, setTab] = useState<"orders" | "providers">("orders");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | WorkOrderStatus>("all");
@@ -1305,6 +1507,7 @@ export function WorkOrdersWorkspace({
   const [woCustomLocation, setWoCustomLocation] = useState("");
   const [woPriority, setWoPriority] = useState<WorkOrderPriority>("medium");
   const [woEstimatedCost, setWoEstimatedCost] = useState("");
+  const [woProviderId, setWoProviderId] = useState("");
   const [woDueDate, setWoDueDate] = useState("");
   const [woBeforeFiles, setWoBeforeFiles] = useState<File[]>([]);
   const [woPublic, setWoPublic] = useState(false);
@@ -1323,6 +1526,20 @@ export function WorkOrdersWorkspace({
   const [provState, setProvState] = useState<WorkOrderActionState>({});
   const [provPending, startProvTransition] = useTransition();
   const [togglingProviderId, setTogglingProviderId] = useState<string | null>(null);
+
+  // Estado Modal "Editar Prestador"
+  const [editingProviderId, setEditingProviderId] = useState<string | null>(null);
+  const [editProvCompany, setEditProvCompany] = useState("");
+  const [editProvContact, setEditProvContact] = useState("");
+  const [editProvSpecialty, setEditProvSpecialty] = useState<WorkOrderCategory>("eletrica");
+  const [editProvPhone, setEditProvPhone] = useState("");
+  const [editProvEmail, setEditProvEmail] = useState("");
+  const [editProvDoc, setEditProvDoc] = useState("");
+  const [editProvNotes, setEditProvNotes] = useState("");
+  const [editProvState, setEditProvState] = useState<WorkOrderActionState>({});
+  const [editProvPending, startEditProvTransition] = useTransition();
+
+  const activeProviders = useMemo(() => providers.filter((p) => p.active), [providers]);
 
   const selectedWo = workOrders.find((w) => w.id === selectedWoId) ?? null;
 
@@ -1368,6 +1585,7 @@ export function WorkOrdersWorkspace({
         formData.set("location", resolvedLocation);
         formData.set("priority", woPriority);
         formData.set("estimatedCost", woEstimatedCost);
+        formData.set("providerId", woProviderId);
         formData.set("dueDate", woDueDate);
         formData.set("dispatchMode", "directed");
         formData.set("dispatchNow", "false");
@@ -1385,12 +1603,12 @@ export function WorkOrdersWorkspace({
           setWoLocationChoice(hasRegisteredLocations ? "" : "__custom__");
           setWoCustomLocation("");
           setWoEstimatedCost("");
+          setWoProviderId("");
           setWoDueDate("");
           setWoBeforeFiles([]);
           if (beforePhotosInputRef.current) beforePhotosInputRef.current.value = "";
           setWoPublic(false);
           setWoPublicSummary("");
-          router.refresh();
           setCreateWoOpen(false);
         }
       } catch (err) {
@@ -1419,7 +1637,6 @@ export function WorkOrdersWorkspace({
           setProvEmail("");
           setProvDoc("");
           setProvNotes("");
-          router.refresh();
           setCreateProvOpen(false);
         }
       } catch (err) {
@@ -1441,9 +1658,52 @@ export function WorkOrdersWorkspace({
         fd.set("providerId", providerId);
         fd.set("nextActive", nextActive ? "true" : "false");
         await toggleProviderActiveAction(condoSlug, fd);
-        router.refresh();
       } finally {
         setTogglingProviderId(null);
+      }
+    });
+  }
+
+  function openEditProviderModal(provider: ProviderItem) {
+    setEditingProviderId(provider.id);
+    setEditProvCompany(provider.companyName);
+    setEditProvContact(provider.contactName ?? "");
+    setEditProvSpecialty(provider.specialty);
+    setEditProvPhone(provider.phone ? formatPhoneMask(provider.phone) : "");
+    setEditProvEmail(provider.email ?? "");
+    setEditProvDoc(provider.documentNumber ? formatCpfCnpjMask(provider.documentNumber) : "");
+    setEditProvNotes(provider.notes ?? "");
+    setEditProvState({});
+  }
+
+  function handleUpdateProviderSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingProviderId || editProvPending) return;
+
+    const formData = new FormData();
+    formData.set("providerId", editingProviderId);
+    formData.set("companyName", editProvCompany);
+    formData.set("contactName", editProvContact);
+    formData.set("specialty", editProvSpecialty);
+    formData.set("phone", editProvPhone);
+    formData.set("email", editProvEmail);
+    formData.set("documentNumber", editProvDoc);
+    formData.set("notes", editProvNotes);
+
+    startEditProvTransition(async () => {
+      try {
+        const res = await updateProviderAction(condoSlug, {}, formData);
+        setEditProvState(res);
+        if (res.success) {
+          setEditingProviderId(null);
+        }
+      } catch (err) {
+        setEditProvState({
+          error:
+            err instanceof Error
+              ? `Erro ao atualizar prestador: ${err.message}`
+              : "Não foi possível atualizar o prestador.",
+        });
       }
     });
   }
@@ -1683,7 +1943,7 @@ export function WorkOrdersWorkspace({
                       <th className="px-4 py-3">Especialidade</th>
                       <th className="px-4 py-3">WhatsApp / E-mail</th>
                       <th className="px-4 py-3">Status</th>
-                      {isAdmin && <th className="px-5 py-3 text-right">Ação</th>}
+                      {isAdmin && <th className="px-5 py-3 text-right">Ações</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1701,7 +1961,9 @@ export function WorkOrdersWorkspace({
                           </Badge>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-slate-600">
-                          {[p.phone, p.email].filter(Boolean).join(" • ") || "—"}
+                          {[p.phone ? formatPhoneMask(p.phone) : null, p.email]
+                            .filter(Boolean)
+                            .join(" • ") || "—"}
                         </td>
                         <td className="px-4 py-3.5">
                           <Badge variant={p.active ? "success" : "secondary"}>
@@ -1710,19 +1972,33 @@ export function WorkOrdersWorkspace({
                         </td>
                         {isAdmin && (
                           <td className="px-5 py-3.5 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={!isWritable || togglingProviderId === p.id}
-                              onClick={() => handleToggleProvider(p.id, !p.active)}
-                            >
-                              {togglingProviderId === p.id
-                                ? "Salvando..."
-                                : p.active
-                                  ? "Desativar"
-                                  : "Reativar"}
-                            </Button>
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {isWritable && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={togglingProviderId === p.id}
+                                  onClick={() => openEditProviderModal(p)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Editar
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={!isWritable || togglingProviderId === p.id}
+                                onClick={() => handleToggleProvider(p.id, !p.active)}
+                              >
+                                {togglingProviderId === p.id
+                                  ? "Salvando..."
+                                  : p.active
+                                    ? "Desativar"
+                                    : "Reativar"}
+                              </Button>
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -1876,6 +2152,26 @@ export function WorkOrdersWorkspace({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <Label htmlFor="wo-provider">Prestador designado (opcional)</Label>
+              <Select
+                id="wo-provider"
+                name="providerId"
+                value={woProviderId}
+                onChange={(e) => setWoProviderId(e.target.value)}
+              >
+                <option value="">
+                  {activeProviders.length > 0
+                    ? "Definir depois (nenhum prestador designado)"
+                    : "Nenhum prestador ativo cadastrado (definir depois)"}
+                </option>
+                {activeProviders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.companyName} — {WORK_ORDER_CATEGORY_LABELS[p.specialty]}
+                  </option>
+                ))}
+              </Select>
+            </div>
             <div>
               <Label htmlFor="wo-due">Prazo desejado</Label>
               <Input
@@ -1886,46 +2182,47 @@ export function WorkOrdersWorkspace({
                 onChange={(e) => setWoDueDate(e.target.value)}
               />
             </div>
-            <div className="sm:col-span-2">
-              <Label htmlFor="wo-before-photos">
-                Fotos iniciais (opcional — até 3 imagens/PDF, máx. 4 MB no total)
-              </Label>
-              <Input
-                ref={beforePhotosInputRef}
-                id="wo-before-photos"
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                onChange={handleBeforeFilesChange}
-                className="h-auto py-2"
-              />
-              {woBeforeFiles.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {woBeforeFiles.map((file, idx) => (
-                    <span
-                      key={`${file.name}-${idx}`}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
-                    >
-                      <Paperclip className="h-3 w-3 text-slate-400" />
-                      <span className="max-w-[180px] truncate">{file.name}</span>
-                      <span className="text-[11px] text-slate-400">
-                        ({formatFileSize(file.size)})
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Remover ${file.name}`}
-                        onClick={() =>
-                          setWoBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="rounded p-0.5 text-red-600 hover:bg-red-100"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+          </div>
+
+          <div>
+            <Label htmlFor="wo-before-photos">
+              Fotos iniciais (opcional — até 3 imagens/PDF, máx. 4 MB no total)
+            </Label>
+            <Input
+              ref={beforePhotosInputRef}
+              id="wo-before-photos"
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={handleBeforeFilesChange}
+              className="h-auto py-2"
+            />
+            {woBeforeFiles.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {woBeforeFiles.map((file, idx) => (
+                  <span
+                    key={`${file.name}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                  >
+                    <Paperclip className="h-3 w-3 text-slate-400" />
+                    <span className="max-w-[180px] truncate">{file.name}</span>
+                    <span className="text-[11px] text-slate-400">
+                      ({formatFileSize(file.size)})
                     </span>
-                  ))}
-                </div>
-              )}
-            </div>
+                    <button
+                      type="button"
+                      aria-label={`Remover ${file.name}`}
+                      onClick={() =>
+                        setWoBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -2018,8 +2315,10 @@ export function WorkOrdersWorkspace({
               <Input
                 id="prov-phone"
                 name="phone"
+                type="tel"
+                inputMode="tel"
                 value={provPhone}
-                onChange={(e) => setProvPhone(e.target.value)}
+                onChange={(e) => setProvPhone(formatPhoneMask(e.target.value))}
                 placeholder="(11) 99999-9999"
               />
             </div>
@@ -2040,8 +2339,10 @@ export function WorkOrdersWorkspace({
             <Input
               id="prov-doc"
               name="documentNumber"
+              inputMode="numeric"
               value={provDoc}
-              onChange={(e) => setProvDoc(e.target.value)}
+              onChange={(e) => setProvDoc(formatCpfCnpjMask(e.target.value))}
+              placeholder="000.000.000-00 ou 00.000.000/0000-00"
             />
           </div>
 
@@ -2063,6 +2364,129 @@ export function WorkOrdersWorkspace({
             <Button type="submit" disabled={!isWritable || provPending}>
               <Plus className="h-4 w-4" />
               {provPending ? "Cadastrando..." : "Salvar prestador"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Editar Prestador */}
+      <Modal
+        open={Boolean(editingProviderId)}
+        onClose={() => setEditingProviderId(null)}
+        title="Editar prestador de serviço"
+        size="md"
+      >
+        <form onSubmit={handleUpdateProviderSubmit} className="space-y-4">
+          {editProvState.error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {editProvState.error}
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="edit-prov-company">Empresa ou nome do prestador *</Label>
+            <Input
+              id="edit-prov-company"
+              name="companyName"
+              value={editProvCompany}
+              onChange={(e) => setEditProvCompany(e.target.value)}
+              required
+              disabled={!isWritable || editProvPending}
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="edit-prov-specialty">Especialidade *</Label>
+              <Select
+                id="edit-prov-specialty"
+                name="specialty"
+                value={editProvSpecialty}
+                onChange={(e) => setEditProvSpecialty(e.target.value as WorkOrderCategory)}
+                disabled={!isWritable || editProvPending}
+              >
+                {WORK_ORDER_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {WORK_ORDER_CATEGORY_LABELS[c]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="edit-prov-contact">Contato</Label>
+              <Input
+                id="edit-prov-contact"
+                name="contactName"
+                value={editProvContact}
+                onChange={(e) => setEditProvContact(e.target.value)}
+                disabled={!isWritable || editProvPending}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="edit-prov-phone">WhatsApp / Telefone</Label>
+              <Input
+                id="edit-prov-phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                value={editProvPhone}
+                onChange={(e) => setEditProvPhone(formatPhoneMask(e.target.value))}
+                placeholder="(11) 99999-9999"
+                disabled={!isWritable || editProvPending}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-prov-email">E-mail</Label>
+              <Input
+                id="edit-prov-email"
+                name="email"
+                type="email"
+                value={editProvEmail}
+                onChange={(e) => setEditProvEmail(e.target.value)}
+                disabled={!isWritable || editProvPending}
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="edit-prov-doc">CPF / CNPJ (opcional)</Label>
+            <Input
+              id="edit-prov-doc"
+              name="documentNumber"
+              inputMode="numeric"
+              value={editProvDoc}
+              onChange={(e) => setEditProvDoc(formatCpfCnpjMask(e.target.value))}
+              placeholder="000.000.000-00 ou 00.000.000/0000-00"
+              disabled={!isWritable || editProvPending}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="edit-prov-notes">Observações</Label>
+            <Textarea
+              id="edit-prov-notes"
+              name="notes"
+              value={editProvNotes}
+              onChange={(e) => setEditProvNotes(e.target.value)}
+              rows={2}
+              disabled={!isWritable || editProvPending}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingProviderId(null)}
+              disabled={editProvPending}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!isWritable || editProvPending}>
+              {editProvPending ? "Salvando..." : "Salvar alterações"}
             </Button>
           </div>
         </form>

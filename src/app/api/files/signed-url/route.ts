@@ -33,43 +33,48 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_superadmin")
-    .eq("id", user.id)
-    .single();
+  let authorized = false;
 
-  let authorized = Boolean(profile?.is_superadmin);
+  if (bucket === "condo-tickets") {
+    const ticketId = extractEntityIdFromStoragePath(filePath);
+    const [profileRes, ticketRes] = await Promise.all([
+      supabase.from("profiles").select("is_superadmin").eq("id", user.id).single(),
+      ticketId
+        ? supabase
+            .from("tickets")
+            .select("id")
+            .eq("id", ticketId)
+            .eq("condominium_id", condominiumId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
-  if (!authorized) {
-    const { data: memberships } = await supabase
-      .from("condominium_memberships")
-      .select("role")
-      .eq("condominium_id", condominiumId)
-      .eq("user_id", user.id)
-      .eq("status", "active");
+    // Superadmin ou usuário autorizado pela RLS da ocorrência
+    authorized = Boolean(profileRes.data?.is_superadmin) || Boolean(ticketRes.data?.id);
+  } else {
+    const [profileRes, membershipsRes] = await Promise.all([
+      supabase.from("profiles").select("is_superadmin").eq("id", user.id).single(),
+      supabase
+        .from("condominium_memberships")
+        .select("role")
+        .eq("condominium_id", condominiumId)
+        .eq("user_id", user.id)
+        .eq("status", "active"),
+    ]);
 
-    const roles = (memberships ?? []).map((m) => m.role as string);
+    authorized = Boolean(profileRes.data?.is_superadmin);
 
-    if (bucket === "condo-documents" || bucket === "condo-notices") {
-      authorized = roles.length > 0;
-    } else if (bucket === "condo-work-orders") {
-      // Orçamentos (/quotes/) são restritos a síndico/subsíndico; demais fotos incluem zelador
-      const isQuoteFile = filePath.includes("/quotes/");
-      authorized = isQuoteFile
-        ? roles.some((r) => r === "sindico" || r === "subsindico")
-        : roles.some((r) => r === "sindico" || r === "subsindico" || r === "zelador");
-    } else if (bucket === "condo-tickets") {
-      const ticketId = extractEntityIdFromStoragePath(filePath);
-      if (ticketId) {
-        // Usa o cliente autenticado (RLS): só retorna a linha se o usuário puder ler a ocorrência
-        const { data: ticket } = await supabase
-          .from("tickets")
-          .select("id")
-          .eq("id", ticketId)
-          .eq("condominium_id", condominiumId)
-          .maybeSingle();
-        authorized = Boolean(ticket?.id);
+    if (!authorized) {
+      const roles = (membershipsRes.data ?? []).map((m) => m.role as string);
+
+      if (bucket === "condo-documents" || bucket === "condo-notices") {
+        authorized = roles.length > 0;
+      } else if (bucket === "condo-work-orders") {
+        // Orçamentos (/quotes/) são restritos a síndico/subsíndico; demais fotos incluem zelador
+        const isQuoteFile = filePath.includes("/quotes/");
+        authorized = isQuoteFile
+          ? roles.some((r) => r === "sindico" || r === "subsindico")
+          : roles.some((r) => r === "sindico" || r === "subsindico" || r === "zelador");
       }
     }
   }

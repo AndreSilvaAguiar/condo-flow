@@ -47,7 +47,8 @@ export default async function ProviderWorkOrderPage({
       provider_completion_notes,
       provider_completed_by_name,
       provider_access_pin_hash,
-      condominium:condominiums(name)
+      condominium:condominiums(name),
+      assigned_provider:service_providers(company_name)
     `
     )
     .eq("id", session.workOrderId)
@@ -62,6 +63,9 @@ export default async function ProviderWorkOrderPage({
   }
 
   const condoObj = Array.isArray(wo.condominium) ? wo.condominium[0] : wo.condominium;
+  const assignedProviderObj = Array.isArray(wo.assigned_provider)
+    ? wo.assigned_provider[0]
+    : wo.assigned_provider;
 
   return (
     <ProviderWorkOrderClient
@@ -69,6 +73,7 @@ export default async function ProviderWorkOrderPage({
         id: wo.id as string,
         code: wo.code as string,
         condoName: condoObj?.name ?? "Condomínio",
+        assignedProviderName: (assignedProviderObj?.company_name as string | null) ?? null,
         title: wo.title as string,
         description: wo.description as string,
         category: (wo.category as WorkOrderCategory) ?? "predial",

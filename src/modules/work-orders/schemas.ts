@@ -28,6 +28,10 @@ export const createProviderSchema = z.object({
   notes: z.string().trim().max(600).optional().or(z.literal("")),
 });
 
+export const updateProviderSchema = createProviderSchema.extend({
+  providerId: z.string().uuid("Prestador inválido."),
+});
+
 export const createWorkOrderSchema = z.object({
   title: z.string().trim().min(3, "Informe um título claro para a OS.").max(140),
   description: z.string().trim().min(8, "Descreva o serviço necessário.").max(4000),
@@ -114,11 +118,17 @@ export const providerLoginSchema = z.object({
 });
 
 export const providerFinalizeWorkOrderSchema = z.object({
-  completedByName: z
+  attendantName: z
     .string()
     .trim()
-    .min(2, "Informe seu nome ou o nome da empresa responsável.")
+    .min(2, "Informe o nome do funcionário/técnico que realizou o atendimento.")
     .max(120),
+  providerCompanyName: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .or(z.literal("")),
   recordedAt: z.string().trim().min(8, "Informe a data e hora do registro."),
   completionNotes: z
     .string()

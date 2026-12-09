@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Building2 } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { signupAction, type AuthActionState } from "@/app/(auth)/actions";
+import { formatPhoneMask } from "@/lib/input-masks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form-fields";
@@ -13,6 +14,7 @@ const initialState: AuthActionState = {};
 
 export function SignupForm({ nextPath }: { nextPath?: string }) {
   const [state, formAction, pending] = useActionState(signupAction, initialState);
+  const [phone, setPhone] = useState("");
 
   return (
     <Card className="w-full max-w-md">
@@ -48,7 +50,16 @@ export function SignupForm({ nextPath }: { nextPath?: string }) {
 
           <div>
             <Label htmlFor="phone">WhatsApp / Telefone (opcional)</Label>
-            <Input id="phone" name="phone" type="tel" placeholder="(11) 99999-9999" />
+            <Input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(formatPhoneMask(e.target.value))}
+              placeholder="(11) 99999-9999"
+            />
           </div>
 
           <div>

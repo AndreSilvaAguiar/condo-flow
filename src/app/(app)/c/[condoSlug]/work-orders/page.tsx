@@ -6,7 +6,6 @@ import {
   type WorkOrderListItem,
   type WorkOrderLocationOptions,
   type WorkOrderQuoteItem,
-  type WorkOrderUpdateItem,
 } from "@/app/(app)/c/[condoSlug]/work-orders/work-orders-workspace";
 import type { WorkOrderAttachmentMeta } from "@/modules/work-orders/schemas";
 import {
@@ -90,7 +89,7 @@ export default async function WorkOrdersPage({
     );
   }
 
-  const [ordersRes, providersRes, quotesRes, updatesRes, blocksRes, unitsRes, commonAreasRes] =
+  const [ordersRes, providersRes, blocksRes, unitsRes, commonAreasRes] =
     await Promise.all([
     supabase
       .from("work_orders")
@@ -125,35 +124,13 @@ export default async function WorkOrdersPage({
       `
       )
       .eq("condominium_id", ctx.condominium.id)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(100),
     supabase
       .from("service_providers")
       .select("id, company_name, contact_name, specialty, phone, email, document_number, notes, active")
       .eq("condominium_id", ctx.condominium.id)
       .order("company_name", { ascending: true }),
-    ctx.isAdmin
-      ? supabase
-          .from("work_order_quotes")
-          .select("id, work_order_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at")
-          .eq("condominium_id", ctx.condominium.id)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-    supabase
-      .from("work_order_updates")
-      .select(
-        `
-        id,
-        work_order_id,
-        previous_status,
-        new_status,
-        note,
-        attachment_paths,
-        created_at,
-        author:profiles!work_order_updates_author_id_fkey(full_name, email)
-      `
-      )
-      .eq("condominium_id", ctx.condominium.id)
-      .order("created_at", { ascending: false }),
     supabase
       .from("blocks")
       .select("id, name")
@@ -171,6 +148,19 @@ export default async function WorkOrdersPage({
       .eq("active", true)
       .order("name", { ascending: true }),
   ]);
+
+  const woIds = (ordersRes.data ?? []).map((wo) => wo.id as string);
+  const quotesRes =
+    ctx.isAdmin && woIds.length > 0
+      ? await supabase
+          .from("work_order_quotes")
+          .select(
+            "id, work_order_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at"
+          )
+          .eq("condominium_id", ctx.condominium.id)
+          .in("work_order_id", woIds)
+          .order("created_at", { ascending: false })
+      : { data: [] };
 
   const locationOptions: WorkOrderLocationOptions = {
     blocks: (blocksRes.data ?? []).map((b) => String(b.name)),
@@ -215,25 +205,6 @@ export default async function WorkOrdersPage({
     quotesByWo.set(woId, list);
   }
 
-  const updatesByWo = new Map<string, WorkOrderUpdateItem[]>();
-  for (const row of updatesRes.data ?? []) {
-    const woId = row.work_order_id as string;
-    const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    const list = updatesByWo.get(woId) ?? [];
-    list.push({
-      id: row.id as string,
-      authorName: author?.full_name || author?.email || "Equipe",
-      previousStatus: (row.previous_status as WorkOrderStatus | null) ?? null,
-      newStatus: (row.new_status as WorkOrderStatus | null) ?? null,
-      note: row.note as string,
-      attachments: Array.isArray(row.attachment_paths)
-        ? (row.attachment_paths as WorkOrderAttachmentMeta[])
-        : [],
-      createdAt: row.created_at as string,
-    });
-    updatesByWo.set(woId, list);
-  }
-
   const workOrders: WorkOrderListItem[] = (ordersRes.data ?? []).map((wo) => {
     const prov = Array.isArray(wo.assigned_provider)
       ? wo.assigned_provider[0]
@@ -273,7 +244,7 @@ export default async function WorkOrdersPage({
       providerCompletedByName: (wo.provider_completed_by_name as string | null) ?? null,
       createdAt: wo.created_at as string,
       quotes: quotesByWo.get(wo.id as string) ?? [],
-      updates: updatesByWo.get(wo.id as string) ?? [],
+      updates: [],
     };
   });
 

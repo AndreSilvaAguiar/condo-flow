@@ -109,6 +109,7 @@ export function CondoShell({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   active
@@ -125,21 +126,21 @@ export function CondoShell({
 
         <div className="space-y-2 border-t border-slate-200 p-3">
           {isAdmin && (
-            <Link href="/work-orders" className="block">
+            <Link href="/work-orders" prefetch={false} className="block">
               <Button variant="outline" size="sm" className="w-full justify-start">
                 <ClipboardList className="h-4 w-4 text-teal-700" />
                 Todas as minhas OS
               </Button>
             </Link>
           )}
-          <Link href="/select-context" className="block">
+          <Link href="/select-context" prefetch={false} className="block">
             <Button variant="outline" size="sm" className="w-full justify-start">
               <ArrowLeftRight className="h-4 w-4" />
               Trocar condomínio
             </Button>
           </Link>
           {isSuperadmin && (
-            <Link href="/admin" className="block">
+            <Link href="/admin" prefetch={false} className="block">
               <Button variant="secondary" size="sm" className="w-full justify-start">
                 <Shield className="h-4 w-4 text-teal-700" />
                 Superadmin
@@ -192,13 +193,13 @@ export function CondoShell({
           <div className="flex items-center gap-2">
             {isAdmin && (
               <>
-                <Link href={`${base}/units`} className="md:hidden">
+                <Link href={`${base}/units`} prefetch={false} className="md:hidden">
                   <Button variant="outline" size="sm">
                     <Building2 className="h-3.5 w-3.5" />
                     Unidades
                   </Button>
                 </Link>
-                <Link href={`${base}/residents`} className="md:hidden">
+                <Link href={`${base}/residents`} prefetch={false} className="md:hidden">
                   <Button variant="outline" size="sm">
                     <Users className="h-3.5 w-3.5" />
                     Moradores
@@ -206,7 +207,7 @@ export function CondoShell({
                 </Link>
               </>
             )}
-            <Link href="/select-context" className="md:hidden">
+            <Link href="/select-context" prefetch={false} className="md:hidden">
               <Button variant="ghost" size="icon" aria-label="Trocar condomínio">
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
@@ -236,6 +237,7 @@ export function CondoShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className={cn(
                 "flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium",
                 active ? "text-teal-700" : "text-slate-500"
