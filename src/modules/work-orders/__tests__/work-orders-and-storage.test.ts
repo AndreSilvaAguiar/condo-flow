@@ -11,6 +11,7 @@ import {
   buildProviderWhatsAppUrl,
   canMoveWorkOrderToExecution,
   canTransitionWorkOrder,
+  formatBrlInputMask,
   formatCentsBRL,
   generateWorkOrderCode,
   normalizeBrazilianPhoneForWhatsApp,
@@ -91,12 +92,18 @@ describe("work-orders workflow & schemas", () => {
     expect(canTransitionWorkOrder("canceled", "completed")).toBe(false);
   });
 
-  it("parses and formats BRL values accurately", () => {
+  it("parses, masks, and formats BRL values accurately", () => {
     expect(parseBrlToCents("1.250,50")).toBe(125050);
     expect(parseBrlToCents("R$ 350,00")).toBe(35000);
     expect(parseBrlToCents("49.90")).toBe(4990);
     expect(parseBrlToCents("")).toBeNull();
     expect(formatCentsBRL(125050)).toContain("1.250,50");
+
+    expect(formatBrlInputMask("")).toBe("");
+    expect(formatBrlInputMask("5")).toBe("0,05");
+    expect(formatBrlInputMask("125050")).toBe("1.250,50");
+    expect(formatBrlInputMask("R$ 2.500,00")).toBe("2.500,00");
+    expect(parseBrlToCents(formatBrlInputMask("250000"))).toBe(250000);
   });
 
   it("generates readable OS codes", () => {

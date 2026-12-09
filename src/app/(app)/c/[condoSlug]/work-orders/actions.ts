@@ -2,6 +2,7 @@
 
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireCondoContext } from "@/modules/tenancy/context";
 import { recordAuditLog } from "@/modules/tenancy/audit";
@@ -99,28 +100,33 @@ export async function createProviderAction(
 export async function toggleProviderActiveAction(
   condoSlug: string,
   formData: FormData
-): Promise<void> {
+): Promise<WorkOrderActionState> {
   const ctx = await requireCondoContext(condoSlug);
-  if (!ctx.isAdmin || !ctx.isWritable) return;
+  if (!ctx.isAdmin) return { error: "Apenas síndico ou subsíndico pode alterar prestadores." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
 
   const providerId = formData.get("providerId")?.toString();
   const nextActive = formData.get("nextActive") === "true";
-  if (!providerId) return;
+  if (!providerId) return { error: "Prestador inválido." };
 
   const supabase = await createSupabaseServerClient();
-  await supabase
+  const { error } = await supabase
     .from("service_providers")
     .update({ active: nextActive })
     .eq("id", providerId)
     .eq("condominium_id", ctx.condominium.id);
 
+  if (error) return { error: error.message };
+
   revalidatePath(`/c/${condoSlug}/work-orders`);
+  return { success: nextActive ? "Prestador reativado." : "Prestador desativado." };
 }
 
 async function uploadWorkOrderFiles(
   condominiumId: string,
   workOrderId: string,
-  files: File[]
+  files: File[],
+  useAdminStorage = false
 ): Promise<{ ok: true; uploaded: WorkOrderAttachmentMeta[] } | { ok: false; error: string }> {
   if (files.length > 3) {
     return { ok: false, error: "Envie no máximo 3 fotos/arquivos por vez." };
@@ -130,7 +136,9 @@ async function uploadWorkOrderFiles(
     if (!check.ok) return { ok: false, error: check.error };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const storageClient = useAdminStorage
+    ? createSupabaseAdminClient()
+    : await createSupabaseServerClient();
   const uploaded: WorkOrderAttachmentMeta[] = [];
 
   for (const file of files) {
@@ -140,13 +148,13 @@ async function uploadWorkOrderFiles(
       fileName: file.name,
     });
     const buffer = Buffer.from(await file.arrayBuffer());
-    const { error } = await supabase.storage
+    const { error } = await storageClient.storage
       .from("condo-work-orders")
       .upload(storagePath, buffer, { contentType: file.type, upsert: false });
 
     if (error) {
       if (uploaded.length > 0) {
-        await supabase.storage
+        await storageClient.storage
           .from("condo-work-orders")
           .remove(uploaded.map((u) => u.path));
       }
@@ -192,7 +200,12 @@ export async function createWorkOrderAction(
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
 
   const workOrderId = crypto.randomUUID();
-  const uploadRes = await uploadWorkOrderFiles(ctx.condominium.id, workOrderId, rawFiles);
+  const uploadRes = await uploadWorkOrderFiles(
+    ctx.condominium.id,
+    workOrderId,
+    rawFiles,
+    ctx.profile.is_superadmin
+  );
   if (!uploadRes.ok) return { error: uploadRes.error };
 
   const estimatedCostCents = parseBrlToCents(parsed.data.estimatedCostRaw);
@@ -609,7 +622,12 @@ export async function updateWorkOrderStatusAction(
     .getAll("afterPhotos")
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
 
-  const uploadRes = await uploadWorkOrderFiles(ctx.condominium.id, wo.id, rawFiles);
+  const uploadRes = await uploadWorkOrderFiles(
+    ctx.condominium.id,
+    wo.id,
+    rawFiles,
+    ctx.profile.is_superadmin
+  );
   if (!uploadRes.ok) return { error: uploadRes.error };
 
   const existingAfter = Array.isArray(wo.after_photo_paths)
@@ -722,7 +740,8 @@ export async function addWorkOrderQuoteAction(
   });
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const { error: uploadErr } = await supabase.storage
+  const storageClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
+  const { error: uploadErr } = await storageClient.storage
     .from("condo-work-orders")
     .upload(storagePath, buffer, { contentType: file.type, upsert: false });
 
@@ -758,7 +777,7 @@ export async function addWorkOrderQuoteAction(
     .single();
 
   if (insertErr || !quote) {
-    await supabase.storage.from("condo-work-orders").remove([storagePath]);
+    await storageClient.storage.from("condo-work-orders").remove([storagePath]);
     return { error: insertErr?.message ?? "Não foi possível salvar o orçamento." };
   }
 
@@ -783,29 +802,38 @@ export async function addWorkOrderQuoteAction(
 export async function deleteWorkOrderQuoteAction(
   condoSlug: string,
   formData: FormData
-): Promise<void> {
+): Promise<WorkOrderActionState> {
   const ctx = await requireCondoContext(condoSlug);
-  if (!ctx.isAdmin || !ctx.isWritable) return;
+  if (!ctx.isAdmin) return { error: "Apenas síndico ou subsíndico pode excluir orçamentos." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
 
   const quoteId = formData.get("quoteId")?.toString();
-  if (!quoteId) return;
+  if (!quoteId) return { error: "Orçamento inválido." };
 
   const supabase = await createSupabaseServerClient();
-  const { data: quote } = await supabase
+  const { data: quote, error: fetchErr } = await supabase
     .from("work_order_quotes")
     .select("id, file_path, supplier_name")
     .eq("id", quoteId)
     .eq("condominium_id", ctx.condominium.id)
     .single();
 
-  if (!quote) return;
+  if (fetchErr || !quote) {
+    return { error: "Orçamento não encontrado ou sem permissão para exclusão." };
+  }
 
-  await supabase.storage.from("condo-work-orders").remove([quote.file_path]);
-  await supabase
+  const { error: deleteErr } = await supabase
     .from("work_order_quotes")
     .delete()
     .eq("id", quote.id)
     .eq("condominium_id", ctx.condominium.id);
+
+  if (deleteErr) {
+    return { error: `Não foi possível excluir o orçamento: ${deleteErr.message}` };
+  }
+
+  const storageClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
+  await storageClient.storage.from("condo-work-orders").remove([quote.file_path]);
 
   await recordAuditLog({
     condominiumId: ctx.condominium.id,
@@ -818,6 +846,66 @@ export async function deleteWorkOrderQuoteAction(
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
   revalidatePath(`/work-orders`);
+  return { success: `Orçamento de "${quote.supplier_name}" removido.` };
+}
+
+export async function deleteWorkOrderPhotoAction(
+  condoSlug: string,
+  formData: FormData
+): Promise<WorkOrderActionState> {
+  const ctx = await requireCondoContext(condoSlug);
+  if (!ctx.isAdmin) return { error: "Apenas síndico ou subsíndico pode remover arquivos da OS." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
+
+  const workOrderId = formData.get("workOrderId")?.toString();
+  const kind = formData.get("kind")?.toString();
+  const filePath = formData.get("filePath")?.toString();
+
+  if (!workOrderId || !filePath || (kind !== "before" && kind !== "after")) {
+    return { error: "Dados inválidos para remoção do arquivo." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: wo, error: fetchErr } = await supabase
+    .from("work_orders")
+    .select("id, before_photo_paths, after_photo_paths")
+    .eq("id", workOrderId)
+    .eq("condominium_id", ctx.condominium.id)
+    .single();
+
+  if (fetchErr || !wo) return { error: "Ordem de serviço não encontrada." };
+
+  const column = kind === "before" ? "before_photo_paths" : "after_photo_paths";
+  const currentList = Array.isArray(wo[column]) ? (wo[column] as WorkOrderAttachmentMeta[]) : [];
+  const exists = currentList.some((item) => item.path === filePath);
+  if (!exists) return { error: "Arquivo não encontrado nesta OS." };
+
+  const nextList = currentList.filter((item) => item.path !== filePath);
+  const { error: updErr } = await supabase
+    .from("work_orders")
+    .update({ [column]: nextList, updated_by: ctx.user.id })
+    .eq("id", wo.id)
+    .eq("condominium_id", ctx.condominium.id);
+
+  if (updErr) {
+    return { error: `Não foi possível remover o arquivo: ${updErr.message}` };
+  }
+
+  const storageClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
+  await storageClient.storage.from("condo-work-orders").remove([filePath]);
+
+  await recordAuditLog({
+    condominiumId: ctx.condominium.id,
+    actorId: ctx.user.id,
+    action: "work_order.photo_deleted",
+    entityType: "work_order",
+    entityId: wo.id,
+    metadata: { kind, file_path: filePath },
+  });
+
+  revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath(`/work-orders`);
+  return { success: "Arquivo removido com sucesso." };
 }
 
 export async function startWorkOrderExecutionAction(
@@ -1031,39 +1119,51 @@ export async function generateProviderPinAction(
 export async function deleteWorkOrderAction(
   condoSlug: string,
   formData: FormData
-): Promise<void> {
+): Promise<WorkOrderActionState> {
   const ctx = await requireCondoContext(condoSlug);
-  if (!ctx.isAdmin || !ctx.isWritable) return;
+  if (!ctx.isAdmin) return { error: "Apenas síndico ou subsíndico pode excluir OS." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
 
   const workOrderId = formData.get("workOrderId")?.toString();
-  if (!workOrderId) return;
+  if (!workOrderId) return { error: "OS inválida." };
 
   const supabase = await createSupabaseServerClient();
-  const { data: wo } = await supabase
-    .from("work_orders")
-    .select("id, code, before_photo_paths, after_photo_paths")
-    .eq("id", workOrderId)
-    .eq("condominium_id", ctx.condominium.id)
-    .single();
+  const [{ data: wo }, { data: quotes }] = await Promise.all([
+    supabase
+      .from("work_orders")
+      .select("id, code, before_photo_paths, after_photo_paths")
+      .eq("id", workOrderId)
+      .eq("condominium_id", ctx.condominium.id)
+      .single(),
+    supabase
+      .from("work_order_quotes")
+      .select("file_path")
+      .eq("work_order_id", workOrderId)
+      .eq("condominium_id", ctx.condominium.id),
+  ]);
 
-  if (!wo) return;
+  if (!wo) return { error: "Ordem de serviço não encontrada." };
 
-  const allPaths = [
-    ...(Array.isArray(wo.before_photo_paths) ? (wo.before_photo_paths as WorkOrderAttachmentMeta[]) : []),
-    ...(Array.isArray(wo.after_photo_paths) ? (wo.after_photo_paths as WorkOrderAttachmentMeta[]) : []),
-  ]
-    .map((p) => p.path)
-    .filter(Boolean);
-
-  if (allPaths.length > 0) {
-    await supabase.storage.from("condo-work-orders").remove(allPaths);
-  }
-
-  await supabase
+  const { error: deleteErr } = await supabase
     .from("work_orders")
     .delete()
     .eq("id", wo.id)
     .eq("condominium_id", ctx.condominium.id);
+
+  if (deleteErr) return { error: `Não foi possível excluir a OS: ${deleteErr.message}` };
+
+  const allPaths = [
+    ...(Array.isArray(wo.before_photo_paths) ? (wo.before_photo_paths as WorkOrderAttachmentMeta[]) : []),
+    ...(Array.isArray(wo.after_photo_paths) ? (wo.after_photo_paths as WorkOrderAttachmentMeta[]) : []),
+    ...(quotes ?? []).map((q) => q.file_path as string),
+  ]
+    .map((p) => (typeof p === "string" ? p : p.path))
+    .filter(Boolean);
+
+  if (allPaths.length > 0) {
+    const storageClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
+    await storageClient.storage.from("condo-work-orders").remove(allPaths);
+  }
 
   await recordAuditLog({
     condominiumId: ctx.condominium.id,
@@ -1078,4 +1178,5 @@ export async function deleteWorkOrderAction(
   revalidatePath(`/work-orders`);
   revalidatePath(`/c/${condoSlug}/notices`);
   revalidatePath(`/c/${condoSlug}/dashboard`);
+  return { success: `OS ${wo.code} excluída.` };
 }

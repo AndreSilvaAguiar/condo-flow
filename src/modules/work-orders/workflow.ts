@@ -1,5 +1,3 @@
-import crypto from "crypto";
-
 export const WORK_ORDER_CATEGORIES = [
   "eletrica",
   "hidraulica",
@@ -178,8 +176,23 @@ export function canTransitionWorkOrder(from: WorkOrderStatus, to: WorkOrderStatu
 
 export function generateWorkOrderCode(now: Date = new Date()): string {
   const year = now.getFullYear();
-  const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const bytes = new Uint8Array(2);
+  globalThis.crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
   return `OS-${year}-${suffix}`;
+}
+
+export function formatBrlInputMask(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 11);
+  if (!digits) return "";
+  const cents = Number.parseInt(digits, 10);
+  if (Number.isNaN(cents)) return "";
+  return (cents / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 export function parseBrlToCents(raw: string | null | undefined): number | null {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
@@ -16,12 +16,14 @@ import {
   Search,
   Settings2,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   addWorkOrderQuoteAction,
   createProviderAction,
   createWorkOrderAction,
   deleteWorkOrderAction,
+  deleteWorkOrderPhotoAction,
   deleteWorkOrderQuoteAction,
   generateProviderPinAction,
   startWorkOrderExecutionAction,
@@ -32,6 +34,7 @@ import {
 import type { WorkOrderAttachmentMeta } from "@/modules/work-orders/schemas";
 import {
   ALLOWED_WORK_ORDER_TRANSITIONS,
+  formatBrlInputMask,
   formatCentsBRL,
   REQUIRED_QUOTES_COUNT,
   WORK_ORDER_CATEGORIES,
@@ -44,6 +47,11 @@ import {
   type WorkOrderStatus,
 } from "@/modules/work-orders/workflow";
 import { buildSignedFileUrl, formatFileSize } from "@/modules/files/storage";
+import {
+  prepareUploadFile,
+  prepareUploadFiles,
+  validateTotalUploadPayload,
+} from "@/lib/client-image";
 import { cn, formatDateTimeBR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +59,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input, Label, Select, Textarea } from "@/components/ui/form-fields";
 import { Modal } from "@/components/ui/modal";
+
+export interface WorkOrderLocationOptions {
+  blocks: string[];
+  units: string[];
+  commonAreas: string[];
+}
 
 export interface ProviderItem {
   id: string;
@@ -172,12 +186,19 @@ export function ManageWorkOrderModalBody({
     wo.status === "open" ? "quotes" : "provider"
   );
 
-  // Estado: Anexar orçamento
+  // Estado: Anexar / excluir orçamento
+  const quoteFileInputRef = useRef<HTMLInputElement>(null);
   const [supplierName, setSupplierName] = useState("");
   const [quoteAmount, setQuoteAmount] = useState("");
   const [quoteSelected, setQuoteSelected] = useState(false);
+  const [selectedQuoteFile, setSelectedQuoteFile] = useState<File | null>(null);
   const [quoteState, setQuoteState] = useState<WorkOrderActionState>({});
   const [quotePending, startQuoteTransition] = useTransition();
+  const [deletingQuoteId, setDeletingQuoteId] = useState<string | null>(null);
+
+  // Estado: Remover fotos Antes/Depois
+  const [photoState, setPhotoState] = useState<WorkOrderActionState>({});
+  const [deletingPhotoPath, setDeletingPhotoPath] = useState<string | null>(null);
 
   // Estado: Iniciar execução (3 orçamentos ou dispensa)
   const activeProviders = providers.filter((p) => p.active);
@@ -196,7 +217,7 @@ export function ManageWorkOrderModalBody({
   const [nextStatus, setNextStatus] = useState<WorkOrderStatus>(wo.status);
   const [note, setNote] = useState("");
   const [finalCost, setFinalCost] = useState(
-    wo.finalCostCents !== null ? (wo.finalCostCents / 100).toFixed(2).replace(".", ",") : ""
+    wo.finalCostCents !== null ? formatBrlInputMask(String(wo.finalCostCents)) : ""
   );
   const [isPublic, setIsPublic] = useState(wo.isPublicToResidents);
   const [publicSummary, setPublicSummary] = useState(wo.publicSummary ?? "");
@@ -211,18 +232,99 @@ export function ManageWorkOrderModalBody({
 
   function handleAddQuote(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    formData.set("workOrderId", wo.id);
-    formData.set("isSelected", quoteSelected ? "true" : "false");
+    const rawFile = selectedQuoteFile ?? quoteFileInputRef.current?.files?.[0] ?? null;
+    if (!rawFile || rawFile.size === 0) {
+      setQuoteState({ error: "Selecione um arquivo PDF ou imagem para anexar o orçamento." });
+      return;
+    }
 
     startQuoteTransition(async () => {
-      const res = await addWorkOrderQuoteAction(condoSlug, {}, formData);
-      setQuoteState(res);
-      if (res.success) {
-        setSupplierName("");
-        setQuoteAmount("");
-        setQuoteSelected(false);
-        router.refresh();
+      try {
+        const preparedFile = await prepareUploadFile(rawFile);
+        const payloadErr = validateTotalUploadPayload([preparedFile]);
+        if (payloadErr) {
+          setQuoteState({ error: payloadErr });
+          return;
+        }
+
+        const formData = new FormData();
+        formData.set("workOrderId", wo.id);
+        formData.set("supplierName", supplierName);
+        formData.set("amount", quoteAmount);
+        formData.set("isSelected", quoteSelected ? "true" : "false");
+        formData.set("quoteFile", preparedFile);
+
+        const res = await addWorkOrderQuoteAction(condoSlug, {}, formData);
+        setQuoteState(res);
+        if (res.success) {
+          setSupplierName("");
+          setQuoteAmount("");
+          setQuoteSelected(false);
+          setSelectedQuoteFile(null);
+          if (quoteFileInputRef.current) {
+            quoteFileInputRef.current.value = "";
+          }
+          router.refresh();
+        }
+      } catch (err) {
+        setQuoteState({
+          error:
+            err instanceof Error
+              ? `Falha ao enviar o orçamento: ${err.message}`
+              : "Não foi possível enviar o arquivo. Verifique se o tamanho é menor que 4 MB e tente novamente.",
+        });
+      }
+    });
+  }
+
+  function handleDeleteQuote(quoteId: string) {
+    setDeletingQuoteId(quoteId);
+    setQuoteState({});
+    startQuoteTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("quoteId", quoteId);
+        const res = await deleteWorkOrderQuoteAction(condoSlug, fd);
+        setQuoteState(res);
+        if (res.success) {
+          router.refresh();
+        }
+      } catch (err) {
+        setQuoteState({
+          error:
+            err instanceof Error
+              ? `Erro ao excluir orçamento: ${err.message}`
+              : "Não foi possível excluir o orçamento.",
+        });
+      } finally {
+        setDeletingQuoteId(null);
+      }
+    });
+  }
+
+  function handleDeletePhoto(kind: "before" | "after", filePath: string) {
+    setDeletingPhotoPath(filePath);
+    setPhotoState({});
+    startStatusTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("workOrderId", wo.id);
+        fd.set("kind", kind);
+        fd.set("filePath", filePath);
+        const res = await deleteWorkOrderPhotoAction(condoSlug, fd);
+        setPhotoState(res);
+        if (res.success) {
+          router.refresh();
+        }
+      } catch (err) {
+        setPhotoState({
+          error:
+            err instanceof Error
+              ? `Erro ao remover arquivo: ${err.message}`
+              : "Não foi possível remover o arquivo.",
+        });
+      } finally {
+        setDeletingPhotoPath(null);
       }
     });
   }
@@ -233,11 +335,20 @@ export function ManageWorkOrderModalBody({
     formData.set("workOrderId", wo.id);
 
     startExecTransition(async () => {
-      const res = await startWorkOrderExecutionAction(condoSlug, {}, formData);
-      setExecState(res);
-      if (res.success) {
-        setSection("provider");
-        router.refresh();
+      try {
+        const res = await startWorkOrderExecutionAction(condoSlug, {}, formData);
+        setExecState(res);
+        if (res.success) {
+          setSection("provider");
+          router.refresh();
+        }
+      } catch (err) {
+        setExecState({
+          error:
+            err instanceof Error
+              ? `Erro ao iniciar execução: ${err.message}`
+              : "Não foi possível iniciar a execução.",
+        });
       }
     });
   }
@@ -248,9 +359,18 @@ export function ManageWorkOrderModalBody({
     formData.set("workOrderId", wo.id);
 
     startPinTransition(async () => {
-      const res = await generateProviderPinAction(condoSlug, {}, formData);
-      setPinState(res);
-      if (res.success) router.refresh();
+      try {
+        const res = await generateProviderPinAction(condoSlug, {}, formData);
+        setPinState(res);
+        if (res.success) router.refresh();
+      } catch (err) {
+        setPinState({
+          error:
+            err instanceof Error
+              ? `Erro ao gerar senha: ${err.message}`
+              : "Não foi possível gerar a senha da OS.",
+        });
+      }
     });
   }
 
@@ -263,11 +383,20 @@ export function ManageWorkOrderModalBody({
     }
 
     startStatusTransition(async () => {
-      const res = await updateWorkOrderStatusAction(condoSlug, {}, formData);
-      setStatusState(res);
-      if (res.success) {
-        setNote("");
-        router.refresh();
+      try {
+        const res = await updateWorkOrderStatusAction(condoSlug, {}, formData);
+        setStatusState(res);
+        if (res.success) {
+          setNote("");
+          router.refresh();
+        }
+      } catch (err) {
+        setStatusState({
+          error:
+            err instanceof Error
+              ? `Erro ao atualizar status: ${err.message}`
+              : "Não foi possível atualizar o status da OS.",
+        });
       }
     });
   }
@@ -402,18 +531,18 @@ export function ManageWorkOrderModalBody({
                           Ver arquivo
                         </Button>
                       </a>
-                      <form action={deleteWorkOrderQuoteAction.bind(null, condoSlug)}>
-                        <input type="hidden" name="quoteId" value={q.id} />
-                        <Button
-                          type="submit"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-red-600 hover:bg-red-50"
-                          disabled={!isWritable}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </form>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Excluir orçamento de ${q.supplierName}`}
+                        title="Excluir orçamento"
+                        className="h-8 w-8 text-red-600 hover:bg-red-50"
+                        disabled={!isWritable || quotePending || deletingQuoteId === q.id}
+                        onClick={() => handleDeleteQuote(q.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -456,26 +585,53 @@ export function ManageWorkOrderModalBody({
               </div>
               <div>
                 <Label htmlFor="quote-amount" className="text-xs">Valor do orçamento (R$)</Label>
-                <Input
-                  id="quote-amount"
-                  name="amount"
-                  value={quoteAmount}
-                  onChange={(e) => setQuoteAmount(e.target.value)}
-                  placeholder="Ex.: 1.250,00"
-                  disabled={!isWritable}
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                    R$
+                  </span>
+                  <Input
+                    id="quote-amount"
+                    name="amount"
+                    inputMode="numeric"
+                    value={quoteAmount}
+                    onChange={(e) => setQuoteAmount(formatBrlInputMask(e.target.value))}
+                    placeholder="0,00"
+                    className="pl-9"
+                    disabled={!isWritable}
+                  />
+                </div>
               </div>
               <div>
-                <Label htmlFor="quote-file" className="text-xs">Arquivo (PDF/imagem) *</Label>
+                <Label htmlFor="quote-file" className="text-xs">Arquivo (PDF/imagem até 4 MB) *</Label>
                 <Input
+                  ref={quoteFileInputRef}
                   id="quote-file"
                   name="quoteFile"
                   type="file"
                   required
                   accept="application/pdf,image/jpeg,image/png,image/webp"
+                  onChange={(e) => setSelectedQuoteFile(e.target.files?.[0] ?? null)}
                   className="h-auto bg-white py-1.5 text-xs"
                   disabled={!isWritable}
                 />
+                {selectedQuoteFile && (
+                  <div className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-[11px] text-slate-600">
+                    <span className="truncate">
+                      {selectedQuoteFile.name} ({formatFileSize(selectedQuoteFile.size)})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedQuoteFile(null);
+                        if (quoteFileInputRef.current) quoteFileInputRef.current.value = "";
+                      }}
+                      className="text-red-600 hover:text-red-700"
+                      aria-label="Remover arquivo selecionado"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -697,6 +853,17 @@ export function ManageWorkOrderModalBody({
               </p>
             )}
 
+            {photoState.error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {photoState.error}
+              </div>
+            )}
+            {photoState.success && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                {photoState.success}
+              </div>
+            )}
+
             <div className="grid gap-3 pt-1 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <p className="font-semibold uppercase text-slate-500">
@@ -707,15 +874,31 @@ export function ManageWorkOrderModalBody({
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {wo.beforePhotos.map((p) => (
-                      <a
+                      <div
                         key={p.path}
-                        href={buildSignedFileUrl("condo-work-orders", p.path)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-teal-500"
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"
                       >
-                        <Paperclip className="h-3 w-3" /> {p.name}
-                      </a>
+                        <a
+                          href={buildSignedFileUrl("condo-work-orders", p.path)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 hover:text-teal-700 hover:underline"
+                        >
+                          <Paperclip className="h-3 w-3" /> {p.name}
+                        </a>
+                        {isAdmin && isWritable && (
+                          <button
+                            type="button"
+                            title="Remover arquivo"
+                            aria-label={`Remover ${p.name}`}
+                            disabled={deletingPhotoPath === p.path}
+                            onClick={() => handleDeletePhoto("before", p.path)}
+                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
@@ -730,15 +913,31 @@ export function ManageWorkOrderModalBody({
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {wo.afterPhotos.map((p) => (
-                      <a
+                      <div
                         key={p.path}
-                        href={buildSignedFileUrl("condo-work-orders", p.path)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:border-emerald-500"
+                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800"
                       >
-                        <Paperclip className="h-3 w-3" /> {p.name}
-                      </a>
+                        <a
+                          href={buildSignedFileUrl("condo-work-orders", p.path)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 hover:underline"
+                        >
+                          <Paperclip className="h-3 w-3" /> {p.name}
+                        </a>
+                        {isAdmin && isWritable && (
+                          <button
+                            type="button"
+                            title="Remover arquivo"
+                            aria-label={`Remover ${p.name}`}
+                            disabled={deletingPhotoPath === p.path}
+                            onClick={() => handleDeletePhoto("after", p.path)}
+                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
@@ -782,14 +981,21 @@ export function ManageWorkOrderModalBody({
             {isAdmin && (
               <div>
                 <Label htmlFor="wo-final-cost">Valor final pago (R$)</Label>
-                <Input
-                  id="wo-final-cost"
-                  name="finalCost"
-                  value={finalCost}
-                  onChange={(e) => setFinalCost(e.target.value)}
-                  placeholder="Ex.: 1.250,00"
-                  disabled={!isWritable}
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                    R$
+                  </span>
+                  <Input
+                    id="wo-final-cost"
+                    name="finalCost"
+                    inputMode="numeric"
+                    value={finalCost}
+                    onChange={(e) => setFinalCost(formatBrlInputMask(e.target.value))}
+                    placeholder="0,00"
+                    className="pl-9"
+                    disabled={!isWritable}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -838,12 +1044,27 @@ export function ManageWorkOrderModalBody({
                 variant="ghost"
                 className="text-red-600 hover:bg-red-50 hover:text-red-700"
                 disabled={!isWritable}
-                onClick={async () => {
-                  const fd = new FormData();
-                  fd.set("workOrderId", wo.id);
-                  await deleteWorkOrderAction(condoSlug, fd);
-                  router.refresh();
-                  onClose();
+                onClick={() => {
+                  startStatusTransition(async () => {
+                    try {
+                      const fd = new FormData();
+                      fd.set("workOrderId", wo.id);
+                      const res = await deleteWorkOrderAction(condoSlug, fd);
+                      if (res.error) {
+                        setStatusState(res);
+                        return;
+                      }
+                      router.refresh();
+                      onClose();
+                    } catch (err) {
+                      setStatusState({
+                        error:
+                          err instanceof Error
+                            ? `Erro ao excluir OS: ${err.message}`
+                            : "Não foi possível excluir a OS.",
+                      });
+                    }
+                  });
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -905,12 +1126,14 @@ export function WorkOrdersWorkspace({
   isWritable,
   workOrders,
   providers,
+  locationOptions,
 }: {
   condoSlug: string;
   isAdmin: boolean;
   isWritable: boolean;
   workOrders: WorkOrderListItem[];
   providers: ProviderItem[];
+  locationOptions: WorkOrderLocationOptions;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"orders" | "providers">("orders");
@@ -922,13 +1145,22 @@ export function WorkOrdersWorkspace({
   const [selectedWoId, setSelectedWoId] = useState<string | null>(null);
 
   // Estado Modal "+ Nova OS"
+  const beforePhotosInputRef = useRef<HTMLInputElement>(null);
+  const hasRegisteredLocations =
+    locationOptions.blocks.length > 0 ||
+    locationOptions.units.length > 0 ||
+    locationOptions.commonAreas.length > 0;
   const [woTitle, setWoTitle] = useState("");
   const [woDesc, setWoDesc] = useState("");
   const [woCategory, setWoCategory] = useState<WorkOrderCategory>("predial");
-  const [woLocation, setWoLocation] = useState("");
+  const [woLocationChoice, setWoLocationChoice] = useState(
+    hasRegisteredLocations ? "" : "__custom__"
+  );
+  const [woCustomLocation, setWoCustomLocation] = useState("");
   const [woPriority, setWoPriority] = useState<WorkOrderPriority>("medium");
   const [woEstimatedCost, setWoEstimatedCost] = useState("");
   const [woDueDate, setWoDueDate] = useState("");
+  const [woBeforeFiles, setWoBeforeFiles] = useState<File[]>([]);
   const [woPublic, setWoPublic] = useState(false);
   const [woPublicSummary, setWoPublicSummary] = useState("");
   const [woState, setWoState] = useState<WorkOrderActionState>({});
@@ -944,6 +1176,7 @@ export function WorkOrdersWorkspace({
   const [provNotes, setProvNotes] = useState("");
   const [provState, setProvState] = useState<WorkOrderActionState>({});
   const [provPending, startProvTransition] = useTransition();
+  const [togglingProviderId, setTogglingProviderId] = useState<string | null>(null);
 
   const selectedWo = workOrders.find((w) => w.id === selectedWoId) ?? null;
 
@@ -958,26 +1191,69 @@ export function WorkOrdersWorkspace({
     });
   }, [workOrders, search, statusFilter]);
 
+  function handleBeforeFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(e.target.files ?? []);
+    if (picked.length === 0) return;
+    setWoBeforeFiles((prev) => {
+      const merged = [...prev, ...picked].slice(0, 3);
+      return merged;
+    });
+    e.target.value = "";
+  }
+
   function handleCreateWoSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    formData.set("dispatchMode", "directed");
-    formData.set("dispatchNow", "false");
-    formData.set("isPublicToResidents", woPublic ? "true" : "false");
+    const resolvedLocation =
+      woLocationChoice === "__custom__" ? woCustomLocation.trim() : woLocationChoice;
 
     startWoTransition(async () => {
-      const res = await createWorkOrderAction(condoSlug, {}, formData);
-      setWoState(res);
-      if (res.success) {
-        setWoTitle("");
-        setWoDesc("");
-        setWoLocation("");
-        setWoEstimatedCost("");
-        setWoDueDate("");
-        setWoPublic(false);
-        setWoPublicSummary("");
-        router.refresh();
-        setCreateWoOpen(false);
+      try {
+        const preparedFiles = await prepareUploadFiles(woBeforeFiles);
+        const payloadErr = validateTotalUploadPayload(preparedFiles);
+        if (payloadErr) {
+          setWoState({ error: payloadErr });
+          return;
+        }
+
+        const formData = new FormData();
+        formData.set("title", woTitle);
+        formData.set("description", woDesc);
+        formData.set("category", woCategory);
+        formData.set("location", resolvedLocation);
+        formData.set("priority", woPriority);
+        formData.set("estimatedCost", woEstimatedCost);
+        formData.set("dueDate", woDueDate);
+        formData.set("dispatchMode", "directed");
+        formData.set("dispatchNow", "false");
+        formData.set("isPublicToResidents", woPublic ? "true" : "false");
+        formData.set("publicSummary", woPublicSummary);
+        for (const f of preparedFiles) {
+          formData.append("beforePhotos", f);
+        }
+
+        const res = await createWorkOrderAction(condoSlug, {}, formData);
+        setWoState(res);
+        if (res.success) {
+          setWoTitle("");
+          setWoDesc("");
+          setWoLocationChoice(hasRegisteredLocations ? "" : "__custom__");
+          setWoCustomLocation("");
+          setWoEstimatedCost("");
+          setWoDueDate("");
+          setWoBeforeFiles([]);
+          if (beforePhotosInputRef.current) beforePhotosInputRef.current.value = "";
+          setWoPublic(false);
+          setWoPublicSummary("");
+          router.refresh();
+          setCreateWoOpen(false);
+        }
+      } catch (err) {
+        setWoState({
+          error:
+            err instanceof Error
+              ? `Falha ao criar OS: ${err.message}`
+              : "Não foi possível salvar a OS. Verifique o tamanho dos arquivos e tente novamente.",
+        });
       }
     });
   }
@@ -987,17 +1263,41 @@ export function WorkOrdersWorkspace({
     const formData = new FormData(e.currentTarget);
 
     startProvTransition(async () => {
-      const res = await createProviderAction(condoSlug, {}, formData);
-      setProvState(res);
-      if (res.success) {
-        setProvCompany("");
-        setProvContact("");
-        setProvPhone("");
-        setProvEmail("");
-        setProvDoc("");
-        setProvNotes("");
+      try {
+        const res = await createProviderAction(condoSlug, {}, formData);
+        setProvState(res);
+        if (res.success) {
+          setProvCompany("");
+          setProvContact("");
+          setProvPhone("");
+          setProvEmail("");
+          setProvDoc("");
+          setProvNotes("");
+          router.refresh();
+          setCreateProvOpen(false);
+        }
+      } catch (err) {
+        setProvState({
+          error:
+            err instanceof Error
+              ? `Erro ao cadastrar prestador: ${err.message}`
+              : "Não foi possível cadastrar o prestador.",
+        });
+      }
+    });
+  }
+
+  function handleToggleProvider(providerId: string, nextActive: boolean) {
+    setTogglingProviderId(providerId);
+    startProvTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("providerId", providerId);
+        fd.set("nextActive", nextActive ? "true" : "false");
+        await toggleProviderActiveAction(condoSlug, fd);
         router.refresh();
-        setCreateProvOpen(false);
+      } finally {
+        setTogglingProviderId(null);
       }
     });
   }
@@ -1245,22 +1545,19 @@ export function WorkOrdersWorkspace({
                         </td>
                         {isAdmin && (
                           <td className="px-5 py-3.5 text-right">
-                            <form action={toggleProviderActiveAction.bind(null, condoSlug)}>
-                              <input type="hidden" name="providerId" value={p.id} />
-                              <input
-                                type="hidden"
-                                name="nextActive"
-                                value={p.active ? "false" : "true"}
-                              />
-                              <Button
-                                type="submit"
-                                size="sm"
-                                variant="outline"
-                                disabled={!isWritable}
-                              >
-                                {p.active ? "Desativar" : "Reativar"}
-                              </Button>
-                            </form>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={!isWritable || togglingProviderId === p.id}
+                              onClick={() => handleToggleProvider(p.id, !p.active)}
+                            >
+                              {togglingProviderId === p.id
+                                ? "Salvando..."
+                                : p.active
+                                  ? "Desativar"
+                                  : "Reativar"}
+                            </Button>
                           </td>
                         )}
                       </tr>
@@ -1331,15 +1628,62 @@ export function WorkOrdersWorkspace({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <div>
-              <Label htmlFor="wo-location">Local</Label>
-              <Input
-                id="wo-location"
-                name="location"
-                value={woLocation}
-                onChange={(e) => setWoLocation(e.target.value)}
-                placeholder="Ex.: Cobertura Bloco A"
-              />
+            <div className="sm:col-span-2">
+              <Label htmlFor="wo-location">Local (Blocos / Unidades / Áreas)</Label>
+              {hasRegisteredLocations ? (
+                <div className="space-y-2">
+                  <Select
+                    id="wo-location"
+                    value={woLocationChoice}
+                    onChange={(e) => setWoLocationChoice(e.target.value)}
+                  >
+                    <option value="">Selecione um local cadastrado...</option>
+                    {locationOptions.blocks.length > 0 && (
+                      <optgroup label="Blocos">
+                        {locationOptions.blocks.map((blk) => (
+                          <option key={`blk-${blk}`} value={blk}>
+                            {blk}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {locationOptions.units.length > 0 && (
+                      <optgroup label="Unidades / Apartamentos">
+                        {locationOptions.units.map((unitLabel) => (
+                          <option key={`unit-${unitLabel}`} value={unitLabel}>
+                            {unitLabel}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {locationOptions.commonAreas.length > 0 && (
+                      <optgroup label="Áreas Comuns">
+                        {locationOptions.commonAreas.map((area) => (
+                          <option key={`area-${area}`} value={area}>
+                            {area}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <option value="__custom__">Outro local (digitar manualmente)...</option>
+                  </Select>
+                  {woLocationChoice === "__custom__" && (
+                    <Input
+                      id="wo-location-custom"
+                      value={woCustomLocation}
+                      onChange={(e) => setWoCustomLocation(e.target.value)}
+                      placeholder="Ex.: Casa de bombas, Portaria, Garagem G1"
+                    />
+                  )}
+                </div>
+              ) : (
+                <Input
+                  id="wo-location"
+                  value={woCustomLocation}
+                  onChange={(e) => setWoCustomLocation(e.target.value)}
+                  placeholder="Ex.: Cobertura Bloco A"
+                />
+              )}
             </div>
             <div>
               <Label htmlFor="wo-priority">Prioridade</Label>
@@ -1357,14 +1701,24 @@ export function WorkOrdersWorkspace({
             </div>
             <div>
               <Label htmlFor="wo-est">Valor estipulado (R$)</Label>
-              <Input
-                id="wo-est"
-                name="estimatedCost"
-                value={woEstimatedCost}
-                onChange={(e) => setWoEstimatedCost(e.target.value)}
-                placeholder="Ex.: 2.500,00"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                  R$
+                </span>
+                <Input
+                  id="wo-est"
+                  name="estimatedCost"
+                  inputMode="numeric"
+                  value={woEstimatedCost}
+                  onChange={(e) => setWoEstimatedCost(formatBrlInputMask(e.target.value))}
+                  placeholder="0,00"
+                  className="pl-9"
+                />
+              </div>
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <Label htmlFor="wo-due">Prazo desejado</Label>
               <Input
@@ -1375,20 +1729,46 @@ export function WorkOrdersWorkspace({
                 onChange={(e) => setWoDueDate(e.target.value)}
               />
             </div>
-          </div>
-
-          <div>
-            <Label htmlFor="wo-before-photos">
-              Fotos iniciais (opcional — até 3 imagens/PDF, máx. 5 MB)
-            </Label>
-            <Input
-              id="wo-before-photos"
-              name="beforePhotos"
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              className="h-auto py-2"
-            />
+            <div className="sm:col-span-2">
+              <Label htmlFor="wo-before-photos">
+                Fotos iniciais (opcional — até 3 imagens/PDF, máx. 4 MB no total)
+              </Label>
+              <Input
+                ref={beforePhotosInputRef}
+                id="wo-before-photos"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={handleBeforeFilesChange}
+                className="h-auto py-2"
+              />
+              {woBeforeFiles.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {woBeforeFiles.map((file, idx) => (
+                    <span
+                      key={`${file.name}-${idx}`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                    >
+                      <Paperclip className="h-3 w-3 text-slate-400" />
+                      <span className="max-w-[180px] truncate">{file.name}</span>
+                      <span className="text-[11px] text-slate-400">
+                        ({formatFileSize(file.size)})
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remover ${file.name}`}
+                        onClick={() =>
+                          setWoBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -1540,7 +1920,7 @@ export function WorkOrdersWorkspace({
       >
         {selectedWo && (
           <ManageWorkOrderModalBody
-            key={`${selectedWo.id}-${selectedWo.status}-${selectedWo.quotes.length}-${selectedWo.updates.length}`}
+            key={selectedWo.id}
             condoSlug={condoSlug}
             wo={selectedWo}
             providers={providers}

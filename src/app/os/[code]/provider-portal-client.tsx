@@ -10,6 +10,7 @@ import {
   LogOut,
   MapPin,
   Paperclip,
+  X,
 } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import {
@@ -25,6 +26,8 @@ import {
   type WorkOrderCategory,
   type WorkOrderStatus,
 } from "@/modules/work-orders/workflow";
+import { formatFileSize } from "@/modules/files/storage";
+import { prepareUploadFiles, validateTotalUploadPayload } from "@/lib/client-image";
 import { formatDateTimeBR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,8 +44,14 @@ export function ProviderLoginCard({ initialCode = "" }: { initialCode?: string }
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     startTransition(async () => {
-      const res = await providerLoginAction({}, fd);
-      if (res?.error) setState(res);
+      try {
+        const res = await providerLoginAction({}, fd);
+        if (res?.error) setState(res);
+      } catch (err) {
+        // Next.js redirect() throws NEXT_REDIRECT, which is expected on successful login
+        if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) throw err;
+        setState({ error: "Não foi possível validar o acesso. Tente novamente." });
+      }
     });
   }
 
@@ -132,21 +141,72 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
   const [completedByName, setCompletedByName] = useState("");
   const [recordedAt, setRecordedAt] = useState(getLocalDateTimeValue);
   const [completionNotes, setCompletionNotes] = useState("");
+  const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
+  const [afterFiles, setAfterFiles] = useState<File[]>([]);
   const [state, setState] = useState<ProviderActionState>({});
   const [pending, startTransition] = useTransition();
 
   const isCompleted = wo.status === "completed";
 
+  function handlePickFiles(
+    setter: React.Dispatch<React.SetStateAction<File[]>>,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const picked = Array.from(e.target.files ?? []);
+    if (picked.length === 0) return;
+    setter((prev) => [...prev, ...picked].slice(0, 3));
+    e.target.value = "";
+  }
+
   function handleFinalize(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+    if (beforeFiles.length === 0) {
+      setState({ error: "Anexe pelo menos 1 foto de ANTES do trabalho." });
+      return;
+    }
+    if (afterFiles.length === 0) {
+      setState({ error: "Anexe pelo menos 1 foto de DEPOIS do trabalho." });
+      return;
+    }
 
     startTransition(async () => {
-      const res = await providerFinalizeWorkOrderAction(wo.code, {}, formData);
-      setState(res);
-      if (res.success) {
-        router.refresh();
+      try {
+        const [preparedBefore, preparedAfter] = await Promise.all([
+          prepareUploadFiles(beforeFiles),
+          prepareUploadFiles(afterFiles),
+        ]);
+        const payloadErr = validateTotalUploadPayload([...preparedBefore, ...preparedAfter]);
+        if (payloadErr) {
+          setState({ error: payloadErr });
+          return;
+        }
+
+        const formData = new FormData();
+        formData.set("completedByName", completedByName);
+        formData.set("recordedAt", recordedAt);
+        formData.set("completionNotes", completionNotes);
+        for (const f of preparedBefore) formData.append("beforePhotos", f);
+        for (const f of preparedAfter) formData.append("afterPhotos", f);
+
+        const res = await providerFinalizeWorkOrderAction(wo.code, {}, formData);
+        setState(res);
+        if (res.success) {
+          router.refresh();
+        }
+      } catch (err) {
+        setState({
+          error:
+            err instanceof Error
+              ? `Falha ao enviar finalização: ${err.message}`
+              : "Não foi possível enviar as fotos. Tente enviar fotos menores ou menos arquivos por vez.",
+        });
       }
+    });
+  }
+
+  function handleLogout() {
+    startTransition(async () => {
+      await providerLogoutAction(wo.code);
     });
   }
 
@@ -164,12 +224,10 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
             </div>
           </div>
 
-          <form action={providerLogoutAction.bind(null, wo.code)}>
-            <Button type="submit" size="sm" variant="ghost">
-              <LogOut className="h-4 w-4" />
-              Sair
-            </Button>
-          </form>
+          <Button type="button" size="sm" variant="ghost" onClick={handleLogout} disabled={pending}>
+            <LogOut className="h-4 w-4" />
+            Sair
+          </Button>
         </div>
       </header>
 
@@ -337,14 +395,39 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                   </p>
                   <Input
                     id="beforePhotos"
-                    name="beforePhotos"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     capture="environment"
                     multiple
-                    required
+                    onChange={(e) => handlePickFiles(setBeforeFiles, e)}
                     className="h-auto bg-white py-2.5"
                   />
+                  {beforeFiles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {beforeFiles.map((f, idx) => (
+                        <span
+                          key={`${f.name}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                        >
+                          <Paperclip className="h-3 w-3 text-slate-400" />
+                          <span className="max-w-[160px] truncate">{f.name}</span>
+                          <span className="text-[11px] text-slate-400">
+                            ({formatFileSize(f.size)})
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Remover ${f.name}`}
+                            onClick={() =>
+                              setBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
@@ -356,14 +439,39 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                   </p>
                   <Input
                     id="afterPhotos"
-                    name="afterPhotos"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     capture="environment"
                     multiple
-                    required
+                    onChange={(e) => handlePickFiles(setAfterFiles, e)}
                     className="h-auto bg-white py-2.5"
                   />
+                  {afterFiles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {afterFiles.map((f, idx) => (
+                        <span
+                          key={`${f.name}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs text-emerald-800"
+                        >
+                          <Paperclip className="h-3 w-3 text-emerald-600" />
+                          <span className="max-w-[160px] truncate">{f.name}</span>
+                          <span className="text-[11px] text-emerald-600">
+                            ({formatFileSize(f.size)})
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Remover ${f.name}`}
+                            onClick={() =>
+                              setAfterFiles((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>

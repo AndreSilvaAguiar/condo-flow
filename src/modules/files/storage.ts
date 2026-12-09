@@ -1,5 +1,3 @@
-import crypto from "crypto";
-
 export type PrivateBucket =
   | "condo-documents"
   | "condo-notices"
@@ -49,13 +47,19 @@ export function sanitizeFileName(rawName: string): string {
   return (normalized || "arquivo").slice(0, 80);
 }
 
+function randomHexBytes(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function buildTenantStoragePath(params: {
   condominiumId: string;
   entityId: string;
   fileName: string;
 }): string {
   const safeName = sanitizeFileName(params.fileName);
-  const shortId = crypto.randomBytes(4).toString("hex");
+  const shortId = randomHexBytes(4);
   return `${params.condominiumId}/${params.entityId}/${shortId}-${safeName}`;
 }
 

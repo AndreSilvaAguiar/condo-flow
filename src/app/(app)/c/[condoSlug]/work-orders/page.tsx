@@ -4,6 +4,7 @@ import {
   WorkOrdersWorkspace,
   type ProviderItem,
   type WorkOrderListItem,
+  type WorkOrderLocationOptions,
   type WorkOrderQuoteItem,
   type WorkOrderUpdateItem,
 } from "@/app/(app)/c/[condoSlug]/work-orders/work-orders-workspace";
@@ -89,7 +90,8 @@ export default async function WorkOrdersPage({
     );
   }
 
-  const [ordersRes, providersRes, quotesRes, updatesRes] = await Promise.all([
+  const [ordersRes, providersRes, quotesRes, updatesRes, blocksRes, unitsRes, commonAreasRes] =
+    await Promise.all([
     supabase
       .from("work_orders")
       .select(
@@ -152,7 +154,36 @@ export default async function WorkOrdersPage({
       )
       .eq("condominium_id", ctx.condominium.id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("blocks")
+      .select("id, name")
+      .eq("condominium_id", ctx.condominium.id)
+      .order("name", { ascending: true }),
+    supabase
+      .from("units")
+      .select("id, identifier, block:blocks(name)")
+      .eq("condominium_id", ctx.condominium.id)
+      .order("identifier", { ascending: true }),
+    supabase
+      .from("common_areas")
+      .select("id, name")
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("active", true)
+      .order("name", { ascending: true }),
   ]);
+
+  const locationOptions: WorkOrderLocationOptions = {
+    blocks: (blocksRes.data ?? []).map((b) => String(b.name)),
+    units: (unitsRes.data ?? [])
+      .map((u) => {
+        const blockObj = Array.isArray(u.block) ? u.block[0] : u.block;
+        return blockObj?.name
+          ? `${String(blockObj.name)} — Unidade ${String(u.identifier)}`
+          : `Unidade ${String(u.identifier)}`;
+      })
+      .sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })),
+    commonAreas: (commonAreasRes.data ?? []).map((a) => String(a.name)),
+  };
 
   const providers: ProviderItem[] = (providersRes.data ?? []).map((p) => ({
     id: p.id as string,
@@ -253,6 +284,7 @@ export default async function WorkOrdersPage({
       isWritable={ctx.isWritable}
       workOrders={workOrders}
       providers={providers}
+      locationOptions={locationOptions}
     />
   );
 }
