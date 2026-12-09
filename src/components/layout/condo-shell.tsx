@@ -8,6 +8,7 @@ import {
   Bell,
   Building2,
   CalendarDays,
+  ClipboardList,
   FileText,
   Home,
   LogOut,
@@ -54,6 +55,12 @@ export function CondoShell({
     { href: `${base}/notices`, label: "Avisos", icon: Bell, show: true },
     { href: `${base}/documents`, label: "Documentos", icon: FileText, show: true },
     { href: `${base}/tickets`, label: "Ocorrências", icon: Wrench, show: true },
+    {
+      href: `${base}/work-orders`,
+      label: "Ordens de Serviço",
+      icon: ClipboardList,
+      show: isAdmin || primaryRole === "zelador",
+    },
     { href: `${base}/reservations`, label: "Reservas", icon: CalendarDays, show: true },
     {
       href: `${base}/finance`,
@@ -117,6 +124,14 @@ export function CondoShell({
         </nav>
 
         <div className="space-y-2 border-t border-slate-200 p-3">
+          {isAdmin && (
+            <Link href="/work-orders" className="block">
+              <Button variant="outline" size="sm" className="w-full justify-start">
+                <ClipboardList className="h-4 w-4 text-teal-700" />
+                Todas as minhas OS
+              </Button>
+            </Link>
+          )}
           <Link href="/select-context" className="block">
             <Button variant="outline" size="sm" className="w-full justify-start">
               <ArrowLeftRight className="h-4 w-4" />

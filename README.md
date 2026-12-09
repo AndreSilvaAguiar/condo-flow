@@ -28,6 +28,12 @@ Plataforma Web responsiva (**PWA instalável**) em **Next.js (App Router, TypeSc
    1. `supabase/migrations/202612050001_foundation_tenancy.sql`
    2. `supabase/migrations/202612050002_mvp_modules_schema.sql`
    3. `supabase/migrations/202612050003_storage_buckets.sql`
+   4. `supabase/migrations/202612050004_table_grants.sql`
+   5. `supabase/migrations/202612050005_fix_superadmin_trigger.sql`
+   6. `supabase/migrations/202612050006_unit_occupancy_and_contacts.sql`
+   7. `supabase/migrations/202612050007_unit_residents.sql`
+   8. `supabase/migrations/202612050008_work_orders.sql`
+   9. `supabase/migrations/202612050009_work_orders_quotes_and_provider_access.sql`
 
 4. **Promova seu primeiro usuário a Superadmin** (após criar sua conta em `/signup`):
    ```sql

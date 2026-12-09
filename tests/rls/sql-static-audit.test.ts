@@ -51,11 +51,18 @@ describe("Static SQL & RLS Security Audit (condo-qa-rls-security)", () => {
     expect(sql).toContain("'condo-documents'");
     expect(sql).toContain("'condo-notices'");
     expect(sql).toContain("'condo-tickets'");
+    expect(sql).toContain("'condo-work-orders'");
     expect(sql).toContain("'condo-finance'");
     expect(sql).not.toMatch(/'condo-finance',\s*'condo-finance',\s*true/i);
+    expect(sql).not.toMatch(/'condo-work-orders',\s*'condo-work-orders',\s*true/i);
   });
 
-  it("keeps resident PII out of anonymized LGPD RPC functions", () => {
+  it("enforces single accepted offer and single selected quote per work order", () => {
+    expect(sql).toContain("uq_work_order_offers_single_accepted");
+    expect(sql).toContain("uq_work_order_quotes_single_selected");
+  });
+
+  it("keeps resident PII, commercial costs, and provider PIN hashes out of anonymized LGPD RPC functions", () => {
     const slotsMatch = sql.match(
       /create or replace function public\.get_public_reservation_slots[\s\S]*?\$\$;/i
     );
@@ -69,5 +76,16 @@ describe("Static SQL & RLS Security Audit (condo-qa-rls-security)", () => {
     expect(boardMatch?.[0]).toBeTruthy();
     expect(boardMatch?.[0]).not.toContain("unit_id");
     expect(boardMatch?.[0]).not.toContain("created_by");
+
+    const publicWoMatch = sql.match(
+      /create or replace function public\.get_public_work_orders[\s\S]*?\$\$;/i
+    );
+    expect(publicWoMatch?.[0]).toBeTruthy();
+    expect(publicWoMatch?.[0]).not.toContain("estimated_cost_cents");
+    expect(publicWoMatch?.[0]).not.toContain("final_cost_cents");
+    expect(publicWoMatch?.[0]).not.toContain("assigned_provider_id");
+    expect(publicWoMatch?.[0]).not.toContain("created_by");
+    expect(publicWoMatch?.[0]).not.toContain("provider_access_pin_hash");
+    expect(publicWoMatch?.[0]).not.toContain("quote_waiver_reason");
   });
 });

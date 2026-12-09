@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarDays, FileText, Receipt, Users, Wrench } from "lucide-react";
+import { Bell, CalendarDays, ClipboardList, FileText, Receipt, Users, Wrench } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireCondoContext } from "@/modules/tenancy/context";
 import { RELATIONSHIP_LABELS, ROLE_LABELS } from "@/types/domain";
@@ -172,6 +172,20 @@ export default async function CondoDashboardPage({
               </CardHeader>
             </Card>
           </Link>
+
+          {ctx.isStaff && (
+            <Link href={`${base}/work-orders`}>
+              <Card className="h-full transition hover:border-teal-500">
+                <CardHeader>
+                  <ClipboardList className="mb-1 h-5 w-5 text-teal-700" />
+                  <CardTitle>Ordens de Serviço</CardTitle>
+                  <CardDescription>
+                    Gestão de OS, prestadores, aceite de ofertas e fotos antes/depois.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
+          )}
 
           <Link href={`${base}/reservations`}>
             <Card className="h-full transition hover:border-teal-500">

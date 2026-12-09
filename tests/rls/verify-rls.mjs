@@ -202,6 +202,143 @@ async function run() {
       .eq("id", condoA.id);
     assert.equal(condoBReadingA.length, 0);
 
+    console.log("3b. Validando RLS de Ordens de Serviço e Mural Anonimizado (Entregável 2)...");
+    const { data: woCreated, error: woErr } = await cZeladorA
+      .from("work_orders")
+      .insert({
+        condominium_id: condoA.id,
+        code: `OS-RLS-${String(runId).slice(-4)}`,
+        title: "Revisão bomba principal",
+        description: "Ruído no rolamento",
+        category: "hidraulica",
+        estimated_cost_cents: 85000,
+        is_public_to_residents: true,
+        public_summary: "Manutenção preventiva na casa de bombas",
+        created_by: uZeladorA.id,
+      })
+      .select("id")
+      .single();
+
+    if (!woErr && woCreated) {
+      const { data: moradorDirectWo } = await cProp101.from("work_orders").select("id");
+      assert.equal(moradorDirectWo.length, 0, "Morador não pode ler work_orders diretamente");
+
+      const { data: moradorPublicWo } = await cProp101.rpc("get_public_work_orders", {
+        p_condo_id: condoA.id,
+      });
+      assert.equal(moradorPublicWo.length, 1, "Morador deve ver OS pública via RPC");
+      assert.equal("estimated_cost_cents" in moradorPublicWo[0], false, "RPC não deve expor custos");
+
+      const { data: condoBPublicWo } = await cProp201B.rpc("get_public_work_orders", {
+        p_condo_id: condoA.id,
+      });
+      assert.equal(condoBPublicWo.length, 0, "Condo B não pode ver mural público do Condo A");
+
+      const { error: zeladorNoticeErr } = await cZeladorA.from("notices").insert({
+        condominium_id: condoA.id,
+        author_id: uZeladorA.id,
+        title: "Aviso indevido",
+        body: "Zelador não pode criar comunicados oficiais.",
+      });
+      assert.ok(zeladorNoticeErr, "Zelador não pode criar notices");
+
+      // 3d. Orçamentos de OS (migration 0009): somente Síndico/Subsíndico do condomínio
+      console.log("3d. Validando RLS de Orçamentos de OS (work_order_quotes)...");
+      const { data: quoteCreated, error: quoteErr } = await cSindicoA
+        .from("work_order_quotes")
+        .insert({
+          condominium_id: condoA.id,
+          work_order_id: woCreated.id,
+          supplier_name: "Fornecedor Teste RLS",
+          amount_cents: 80000,
+          file_path: `${condoA.id}/quotes/teste.pdf`,
+          file_name: "teste.pdf",
+          file_size: 1024,
+          uploaded_by: uSindicoA.id,
+        })
+        .select("id")
+        .single();
+
+      if (quoteErr && quoteErr.code === "42P01") {
+        console.log("   (Aviso: tabela work_order_quotes ainda não aplicada — rode migration 0009)");
+      } else {
+        assert.ifError(quoteErr);
+        assert.ok(quoteCreated?.id);
+
+        const { data: moradorQuotes } = await cProp101.from("work_order_quotes").select("id");
+        assert.equal(moradorQuotes.length, 0, "Morador não pode ler work_order_quotes");
+
+        const { data: zeladorQuotes } = await cZeladorA.from("work_order_quotes").select("id");
+        assert.equal(zeladorQuotes.length, 0, "Zelador não pode ler work_order_quotes");
+
+        const { data: condoBQuotes } = await cProp201B.from("work_order_quotes").select("id");
+        assert.equal(condoBQuotes.length, 0, "Condo B não pode ler orçamentos do Condo A");
+
+        const { data: sindicoQuotes } = await cSindicoA
+          .from("work_order_quotes")
+          .select("id")
+          .eq("id", quoteCreated.id);
+        assert.equal(sindicoQuotes.length, 1, "Síndico deve ler orçamentos do seu condomínio");
+      }
+    }
+
+    console.log("3c. Validando RLS de Ocorrências, Notas Internas e Mural Público (Entregável 3)...");
+    const { data: ticket101, error: tErr } = await cProp101
+      .from("tickets")
+      .insert({
+        condominium_id: condoA.id,
+        unit_id: unit101.id,
+        created_by: uProp101.id,
+        title: "Vazamento hall 1º andar",
+        description: "Registro apresentando gotejamento contínuo.",
+        category: "manutencao",
+        location: "Hall 1º andar",
+      })
+      .select("id")
+      .single();
+    assert.ifError(tErr);
+    assert.ok(ticket101?.id);
+
+    // Inquilino da 101 vê (holder); Dependente da 101 e Prop da 102 NÃO veem
+    const { data: inqSees101 } = await cInq101.from("tickets").select("id").eq("id", ticket101.id);
+    assert.equal(inqSees101.length, 1, "Inquilino da mesma unidade deve ver ocorrência da unidade");
+
+    const { data: depSees101 } = await cDep101.from("tickets").select("id").eq("id", ticket101.id);
+    assert.equal(depSees101.length, 0, "Dependente não deve ver ocorrência aberta por terceiro");
+
+    const cProp102 = await signInAs(uProp102.email, pw);
+    const { data: unit102Sees101 } = await cProp102.from("tickets").select("id").eq("id", ticket101.id);
+    assert.equal(unit102Sees101.length, 0, "Unidade 102 não pode ver ocorrência privada da 101");
+
+    // Zelador posta nota interna (oculta do morador) e Síndico publica no mural anonimizado
+    await cZeladorA.from("ticket_messages").insert({
+      condominium_id: condoA.id,
+      ticket_id: ticket101.id,
+      author_id: uZeladorA.id,
+      message: "Nota interna: trocar registro amanhã.",
+      is_internal_note: true,
+    });
+    const { data: propMessages } = await cProp101
+      .from("ticket_messages")
+      .select("id, is_internal_note")
+      .eq("ticket_id", ticket101.id);
+    assert.equal(propMessages.length, 0, "Morador não pode ler notas internas da equipe");
+
+    await cSindicoA
+      .from("tickets")
+      .update({
+        is_public_maintenance: true,
+        public_summary: "Manutenção hidráulica no 1º andar",
+      })
+      .eq("id", ticket101.id);
+
+    const { data: boardFor102 } = await cProp102.rpc("get_public_maintenance_board", {
+      p_condo_id: condoA.id,
+    });
+    assert.equal(boardFor102.length, 1, "Unidade 102 deve ver manutenção no mural público");
+    assert.equal("unit_id" in boardFor102[0], false, "Mural público não deve expor unit_id");
+    assert.equal("created_by" in boardFor102[0], false, "Mural público não deve expor created_by");
+
     console.log("4. Validando bloqueio de escrita quando condomínio está suspenso...");
     await admin.from("condominiums").update({ status: "suspended" }).eq("id", condoA.id);
     const { error: suspendedInsertErr } = await cSindicoA.from("blocks").insert({

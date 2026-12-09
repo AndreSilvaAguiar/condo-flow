@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, Clock, Home, LogOut, PlusCircle, Shield, UserCheck } from "lucide-react";
+import { Building2, ClipboardList, Clock, Home, LogOut, PlusCircle, Shield, UserCheck } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import {
   getUserActiveCondoMemberships,
@@ -82,6 +82,9 @@ export default async function SelectContextPage({
   const managedCondos = allLinked.filter((item) =>
     item.roles.some((r) => r === "sindico" || r === "subsindico" || r === "zelador")
   );
+  const canViewConsolidatedOs =
+    profile.is_superadmin ||
+    allLinked.some((item) => item.roles.some((r) => r === "sindico" || r === "subsindico"));
   const residentCondos = allLinked.filter((item) => item.roles.includes("morador"));
 
   // Condomínios da plataforma ainda não vinculados diretamente ao Superadmin
@@ -113,6 +116,14 @@ export default async function SelectContextPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canViewConsolidatedOs && (
+              <Link href="/work-orders">
+                <Button variant="default" size="sm">
+                  <ClipboardList className="h-4 w-4" />
+                  Todas as OS
+                </Button>
+              </Link>
+            )}
             {profile.is_superadmin && (
               <Link href="/admin">
                 <Button variant="secondary" size="sm">
@@ -146,11 +157,21 @@ export default async function SelectContextPage({
         {/* SEÇÃO 1: Condomínios onde o usuário é Síndico / Gestão */}
         {managedCondos.length > 0 && (
           <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-teal-700" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
-                Condomínios onde você é Síndico / Gestão ({managedCondos.length})
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-teal-700" />
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                  Condomínios onde você é Síndico / Gestão ({managedCondos.length})
+                </h2>
+              </div>
+              {canViewConsolidatedOs && (
+                <Link
+                  href="/work-orders"
+                  className="text-xs font-medium text-teal-700 hover:underline"
+                >
+                  Ver todas as OS consolidadas →
+                </Link>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

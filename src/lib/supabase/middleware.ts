@@ -2,7 +2,15 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/invite", "/join", "/manifest.webmanifest"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/invite",
+  "/join",
+  "/os",
+  "/api/provider-os",
+  "/manifest.webmanifest",
+];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

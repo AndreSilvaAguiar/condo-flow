@@ -132,6 +132,18 @@ Uma mesma conta de usuário (e-mail único) pode atuar em **múltiplos condomín
 - **RF-18 — Experiência PWA Instalável:**
   - Manifesto PWA, ícones, tela de instalação guiada no mobile e navegação por barra inferior (*bottom navigation*) para moradores.
 
+### 4.7. Ordens de Serviço e Prestadores (RF-19 a RF-22)
+
+- **RF-19 — Cadastro de Prestadores de Serviço:**
+  - Síndico/Subsíndico mantém cadastro de prestadores por condomínio (`service_providers`: empresa/nome, contato, especialidade, telefone, e-mail, CPF/CNPJ opcional, status ativo/inativo), com `user_id` opcional preparado para o futuro Portal de Prestadores.
+- **RF-20 — Abertura e Gestão de Ordens de Serviço (OS):**
+  - Síndico, Subsíndico e Zelador abrem e acompanham OS com código único (`OS-YYYY-XXXX`), título, descrição, categoria/especialidade, local, prioridade (`low`, `medium`, `high`, `urgent`), previsão/custo final, fotos (antes e depois) e timeline de atualizações.
+  - Ciclo de vida preparado para aceite: `open` → `offered` → `accepted` / `declined` → `scheduled` → `in_progress` → `completed` / `canceled`.
+- **RF-21 — Disponibilização e Aceite de OS (Direcionada ou Aberta):**
+  - Suporte a modo **direcionado** (1 prestador específico) ou **aberto por especialidade** (`work_order_offers`), registrando aceite/recusa, valor/data proposta e garantindo no banco que apenas 1 prestador aceite a mesma OS.
+- **RF-22 — Mural de Transparência para Moradores (Opcional por OS):**
+  - Flag opcional por OS (`is_public_to_residents`) que exibe aos moradores apenas título, resumo público, local, categoria e status via função anonimizada — **sem expor custos, ofertas nem dados do prestador**.
+
 ---
 
 ## 5. Requisitos Não Funcionais (RNF)

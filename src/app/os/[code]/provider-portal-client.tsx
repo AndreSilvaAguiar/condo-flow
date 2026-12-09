@@ -1,0 +1,393 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Building2,
+  Camera,
+  CheckCircle2,
+  KeyRound,
+  LogOut,
+  MapPin,
+  Paperclip,
+} from "lucide-react";
+import { BRAND } from "@/config/brand";
+import {
+  providerFinalizeWorkOrderAction,
+  providerLoginAction,
+  providerLogoutAction,
+  type ProviderActionState,
+} from "@/app/os/actions";
+import type { WorkOrderAttachmentMeta } from "@/modules/work-orders/schemas";
+import {
+  WORK_ORDER_CATEGORY_LABELS,
+  WORK_ORDER_STATUS_LABELS,
+  type WorkOrderCategory,
+  type WorkOrderStatus,
+} from "@/modules/work-orders/workflow";
+import { formatDateTimeBR } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label, Textarea } from "@/components/ui/form-fields";
+
+export function ProviderLoginCard({ initialCode = "" }: { initialCode?: string }) {
+  const [code, setCode] = useState(initialCode.toUpperCase());
+  const [pin, setPin] = useState("");
+  const [state, setState] = useState<ProviderActionState>({});
+  const [pending, startTransition] = useTransition();
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const res = await providerLoginAction({}, fd);
+      if (res?.error) setState(res);
+    });
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
+            <KeyRound className="h-6 w-6" />
+          </div>
+          <CardTitle className="text-xl">{BRAND.name} — Portal da OS</CardTitle>
+          <CardDescription>
+            Informe o <strong>Código da OS</strong> e a <strong>Senha</strong> enviados pelo síndico
+            no WhatsApp.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {state.error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                {state.error}
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="provider-code">Código da OS</Label>
+              <Input
+                id="provider-code"
+                name="code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="Ex.: OS-2026-A1B2"
+                required
+                className="h-12 font-mono text-base uppercase tracking-wider"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="provider-pin">Senha da OS</Label>
+              <Input
+                id="provider-pin"
+                name="pin"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.toUpperCase())}
+                placeholder="Ex.: K7M9P2"
+                required
+                autoComplete="one-time-code"
+                className="h-12 font-mono text-base uppercase tracking-widest"
+              />
+            </div>
+
+            <Button type="submit" size="lg" className="w-full" disabled={pending}>
+              {pending ? "Verificando..." : "Acessar Ordem de Serviço"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+export interface ProviderWorkOrderView {
+  id: string;
+  code: string;
+  condoName: string;
+  title: string;
+  description: string;
+  category: WorkOrderCategory;
+  location: string | null;
+  status: WorkOrderStatus;
+  beforePhotos: WorkOrderAttachmentMeta[];
+  afterPhotos: WorkOrderAttachmentMeta[];
+  completedAt: string | null;
+  providerRecordedAt: string | null;
+  providerCompletionNotes: string | null;
+  providerCompletedByName: string | null;
+}
+
+function getLocalDateTimeValue(): string {
+  const now = new Date();
+  const offsetMs = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
+  const router = useRouter();
+  const [completedByName, setCompletedByName] = useState("");
+  const [recordedAt, setRecordedAt] = useState(getLocalDateTimeValue);
+  const [completionNotes, setCompletionNotes] = useState("");
+  const [state, setState] = useState<ProviderActionState>({});
+  const [pending, startTransition] = useTransition();
+
+  const isCompleted = wo.status === "completed";
+
+  function handleFinalize(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await providerFinalizeWorkOrderAction(wo.code, {}, formData);
+      setState(res);
+      if (res.success) {
+        router.refresh();
+      }
+    });
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 pb-12">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-3">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900">{wo.condoName}</p>
+              <p className="font-mono text-xs text-slate-500">{wo.code}</p>
+            </div>
+          </div>
+
+          <form action={providerLogoutAction.bind(null, wo.code)}>
+            <Button type="submit" size="sm" variant="ghost">
+              <LogOut className="h-4 w-4" />
+              Sair
+            </Button>
+          </form>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl space-y-5 px-4 pt-5">
+        {/* Escopo Técnico da OS (sem valores nem orçamentos) */}
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isCompleted ? "success" : "warning"}>
+                {WORK_ORDER_STATUS_LABELS[wo.status]}
+              </Badge>
+              <Badge variant="secondary">
+                {WORK_ORDER_CATEGORY_LABELS[wo.category] ?? wo.category}
+              </Badge>
+            </div>
+            <CardTitle className="pt-1 text-lg">{wo.title}</CardTitle>
+            {wo.location && (
+              <CardDescription className="flex items-center gap-1 pt-0.5">
+                <MapPin className="h-3.5 w-3.5" />
+                Local: {wo.location}
+              </CardDescription>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+              {wo.description}
+            </p>
+
+            {wo.beforePhotos.length > 0 && (
+              <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                <p className="text-xs font-semibold uppercase text-slate-500">
+                  Fotos registradas (Antes)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {wo.beforePhotos.map((p) => (
+                    <a
+                      key={p.path}
+                      href={`/api/provider-os/file?path=${encodeURIComponent(p.path)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500"
+                    >
+                      <Paperclip className="h-3.5 w-3.5" />
+                      {p.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Se já foi finalizada: exibe comprovante */}
+        {isCompleted ? (
+          <Card className="border-emerald-300 bg-emerald-50/60">
+            <CardHeader>
+              <div className="flex items-center gap-2 text-emerald-800">
+                <CheckCircle2 className="h-6 w-6" />
+                <CardTitle className="text-lg">Ordem de Serviço Finalizada</CardTitle>
+              </div>
+              <CardDescription className="text-emerald-900/80">
+                Registro concluído e enviado automaticamente para o síndico do condomínio.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-slate-800">
+              {wo.providerCompletedByName && (
+                <p>
+                  <strong>Responsável pelo atendimento:</strong> {wo.providerCompletedByName}
+                </p>
+              )}
+              <p>
+                <strong>Data do registro:</strong>{" "}
+                {formatDateTimeBR(wo.providerRecordedAt || wo.completedAt)}
+              </p>
+              {wo.providerCompletionNotes && (
+                <div>
+                  <p className="font-semibold">Descrição do serviço realizado:</p>
+                  <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-3 text-slate-700">
+                    {wo.providerCompletionNotes}
+                  </p>
+                </div>
+              )}
+
+              {wo.afterPhotos.length > 0 && (
+                <div className="space-y-1.5 pt-2">
+                  <p className="text-xs font-semibold uppercase text-emerald-800">
+                    Fotos de Depois anexadas
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {wo.afterPhotos.map((p) => (
+                      <a
+                        key={p.path}
+                        href={`/api/provider-os/file?path=${encodeURIComponent(p.path)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800"
+                      >
+                        <Paperclip className="h-3.5 w-3.5" />
+                        {p.name}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          /* Formulário Mobile-First de Finalização (RF4) */
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Camera className="h-5 w-5 text-teal-700" />
+                Finalizar Ordem de Serviço
+              </CardTitle>
+              <CardDescription>
+                Para concluir, anexe foto de <strong>Antes</strong> e foto de <strong>Depois</strong>,
+                confirme a data e descreva o que foi feito.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleFinalize} className="space-y-4">
+                {state.error && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                    {state.error}
+                  </div>
+                )}
+                {state.success && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                    {state.success}
+                  </div>
+                )}
+
+                <div>
+                  <Label htmlFor="completedByName">Seu nome / empresa *</Label>
+                  <Input
+                    id="completedByName"
+                    name="completedByName"
+                    value={completedByName}
+                    onChange={(e) => setCompletedByName(e.target.value)}
+                    placeholder="Ex.: Roberto — EletroPredial"
+                    required
+                    className="h-11"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="recordedAt">Data e hora do registro *</Label>
+                  <Input
+                    id="recordedAt"
+                    name="recordedAt"
+                    type="datetime-local"
+                    value={recordedAt}
+                    onChange={(e) => setRecordedAt(e.target.value)}
+                    required
+                    className="h-11"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                  <Label htmlFor="beforePhotos" className="mb-0">
+                    Foto(s) de ANTES do trabalho * (até 3 imagens)
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Toque abaixo para tirar foto com a câmera do celular ou escolher da galeria.
+                  </p>
+                  <Input
+                    id="beforePhotos"
+                    name="beforePhotos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    multiple
+                    required
+                    className="h-auto bg-white py-2.5"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
+                  <Label htmlFor="afterPhotos" className="mb-0">
+                    Foto(s) de DEPOIS do trabalho * (até 3 imagens)
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Mostre o serviço finalizado com clareza para registro do condomínio.
+                  </p>
+                  <Input
+                    id="afterPhotos"
+                    name="afterPhotos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    multiple
+                    required
+                    className="h-auto bg-white py-2.5"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="completionNotes">Descrição do que foi feito *</Label>
+                  <Textarea
+                    id="completionNotes"
+                    name="completionNotes"
+                    value={completionNotes}
+                    onChange={(e) => setCompletionNotes(e.target.value)}
+                    rows={4}
+                    required
+                    placeholder="Ex.: Substituído o disjuntor de 40A e refeita a conexão elétrica da bomba 2. Testado e operando normalmente."
+                  />
+                </div>
+
+                <Button type="submit" size="lg" className="w-full" disabled={pending}>
+                  <CheckCircle2 className="h-5 w-5" />
+                  {pending ? "Enviando fotos e finalizando..." : "Finalizar Ordem de Serviço"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </main>
+  );
+}

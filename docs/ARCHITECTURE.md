@@ -162,7 +162,13 @@ erDiagram
 - **`financial_reports`**: `id`, `condominium_id`, `competence (char(7), 'YYYY-MM')`, `opening_balance_cents`, `closing_balance_cents`, `summary_notes`, `consolidated_file_path (nullable)`, `status ('draft' | 'published')`, `published_at`, `published_by`. *(Unique `(condominium_id, competence)`).*
 - **`financial_entries`**: `id`, `condominium_id`, `report_id`, `type ('income' | 'expense')`, `category`, `description`, `amount_cents`, `entry_date`, `receipt_file_path (nullable)`.
 
-#### 3.6. Notificações, Push e Auditoria
+#### 3.6. Ordens de Serviço e Prestadores (Entregável 2 + Futuro Portal de Prestadores)
+- **`service_providers`**: `id`, `condominium_id`, `user_id (nullable FK profiles)`, `company_name`, `contact_name`, `specialty`, `phone`, `email`, `document_number`, `notes`, `active`.
+- **`work_orders`**: `id`, `condominium_id`, `code`, `title`, `description`, `category`, `location`, `priority`, `dispatch_mode ('directed' | 'open_pool')`, `assigned_provider_id (nullable)`, `ticket_id (nullable)`, `status ('open' | 'offered' | 'accepted' | 'declined' | 'scheduled' | 'in_progress' | 'completed' | 'canceled')`, `scheduled_for`, `due_date`, `started_at`, `completed_at`, `estimated_cost_cents`, `final_cost_cents`, `before_photo_paths`, `after_photo_paths`, `is_public_to_residents`, `public_summary`, `created_by`, `updated_by`.
+- **`work_order_offers`**: `id`, `condominium_id`, `work_order_id`, `provider_id`, `status ('pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired')`, `proposed_cost_cents`, `proposed_date`, `provider_notes`, `responded_at`. *(Unique parcial em `(work_order_id) WHERE (status = 'accepted')`).*
+- **`work_order_updates`**: `id`, `condominium_id`, `work_order_id`, `author_id`, `previous_status`, `new_status`, `note`, `attachment_paths`, `created_at`.
+
+#### 3.7. Notificações, Push e Auditoria
 - **`notifications`**: `id`, `condominium_id`, `user_id`, `type`, `title`, `body`, `action_url`, `read_at`, `created_at`.
 - **`push_subscriptions`**: `id`, `user_id`, `endpoint (unique)`, `p256dh`, `auth`, `user_agent`, `created_at`.
 - **`audit_logs`**: `id`, `condominium_id (nullable)`, `actor_id`, `action`, `entity_type`, `entity_id`, `metadata (jsonb)`, `created_at`. *(Append-only via RLS/triggers).*
@@ -201,6 +207,7 @@ Buckets privados no Supabase Storage com convenção de prefixo por tenant:
 - `condo-documents/{condominium_id}/{document_id}/{filename}`
 - `condo-notices/{condominium_id}/{notice_id}/{filename}`
 - `condo-tickets/{condominium_id}/{ticket_id}/{filename}`
+- `condo-work-orders/{condominium_id}/{work_order_id}/{filename}`
 - `condo-finance/{condominium_id}/bills/{competence}/{unit_id}/{filename}`
 - `condo-finance/{condominium_id}/receipts/{competence}/{filename}`
 
