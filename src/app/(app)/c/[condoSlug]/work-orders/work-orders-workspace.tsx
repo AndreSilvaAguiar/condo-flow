@@ -16,6 +16,7 @@ import {
   Search,
   Settings2,
   Trash2,
+  Trophy,
   X,
 } from "lucide-react";
 import {
@@ -26,6 +27,7 @@ import {
   deleteWorkOrderPhotoAction,
   deleteWorkOrderQuoteAction,
   generateProviderPinAction,
+  selectWinningQuoteAction,
   startWorkOrderExecutionAction,
   toggleProviderActiveAction,
   updateWorkOrderStatusAction,
@@ -166,6 +168,94 @@ export function QuotesProgressBadge({ wo }: { wo: WorkOrderListItem }) {
   );
 }
 
+function BrlCurrencyInput({
+  id,
+  name,
+  value,
+  onValueChange,
+  disabled,
+  placeholder = "0,00",
+}: {
+  id: string;
+  name: string;
+  value: string;
+  onValueChange: (masked: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
+}) {
+  function applyMask(raw: string, inputEl?: HTMLInputElement | null) {
+    const masked = formatBrlInputMask(raw);
+    if (inputEl && inputEl.value !== masked) {
+      inputEl.value = masked;
+    }
+    onValueChange(masked);
+  }
+
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+        R$
+      </span>
+      <Input
+        id={id}
+        name={name}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        value={value}
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.key === "Backspace") {
+            const digits = value.replace(/\D/g, "");
+            if (digits.length <= 1 || Number.parseInt(digits, 10) === 0) {
+              e.preventDefault();
+              applyMask("", e.currentTarget);
+              return;
+            }
+            const { selectionStart, selectionEnd } = e.currentTarget;
+            if (selectionStart === selectionEnd && selectionStart === value.length) {
+              e.preventDefault();
+              const nextDigits = digits.slice(0, -1);
+              applyMask(
+                !nextDigits || Number.parseInt(nextDigits, 10) === 0 ? "" : nextDigits,
+                e.currentTarget
+              );
+            }
+            return;
+          }
+          const allowedKeys = new Set([
+            "Delete",
+            "Tab",
+            "Escape",
+            "Enter",
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            "Home",
+            "End",
+          ]);
+          if (allowedKeys.has(e.key) || /^\d$/.test(e.key)) return;
+          if (e.key.length === 1) {
+            e.preventDefault();
+          }
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          const pasted = e.clipboardData.getData("text");
+          applyMask(pasted, e.currentTarget);
+        }}
+        onChange={(e) => {
+          applyMask(e.target.value, e.currentTarget);
+        }}
+        placeholder={placeholder}
+        className="pl-9 tabular-nums"
+        disabled={disabled}
+      />
+    </div>
+  );
+}
+
 export function ManageWorkOrderModalBody({
   condoSlug,
   wo,
@@ -188,6 +278,7 @@ export function ManageWorkOrderModalBody({
 
   // Estado: Anexar / excluir orçamento
   const quoteFileInputRef = useRef<HTMLInputElement>(null);
+  const [quoteFileInputKey, setQuoteFileInputKey] = useState(0);
   const [supplierName, setSupplierName] = useState("");
   const [quoteAmount, setQuoteAmount] = useState("");
   const [quoteSelected, setQuoteSelected] = useState(false);
@@ -195,6 +286,7 @@ export function ManageWorkOrderModalBody({
   const [quoteState, setQuoteState] = useState<WorkOrderActionState>({});
   const [quotePending, startQuoteTransition] = useTransition();
   const [deletingQuoteId, setDeletingQuoteId] = useState<string | null>(null);
+  const [selectingQuoteId, setSelectingQuoteId] = useState<string | null>(null);
 
   // Estado: Remover fotos Antes/Depois
   const [photoState, setPhotoState] = useState<WorkOrderActionState>({});
@@ -232,11 +324,18 @@ export function ManageWorkOrderModalBody({
 
   function handleAddQuote(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (quotePending) return;
+
     const rawFile = selectedQuoteFile ?? quoteFileInputRef.current?.files?.[0] ?? null;
     if (!rawFile || rawFile.size === 0) {
       setQuoteState({ error: "Selecione um arquivo PDF ou imagem para anexar o orçamento." });
       return;
     }
+
+    const currentSupplierName = supplierName;
+    const currentQuoteAmount = quoteAmount;
+    const currentQuoteSelected = quoteSelected;
+    setQuoteState({});
 
     startQuoteTransition(async () => {
       try {
@@ -249,9 +348,9 @@ export function ManageWorkOrderModalBody({
 
         const formData = new FormData();
         formData.set("workOrderId", wo.id);
-        formData.set("supplierName", supplierName);
-        formData.set("amount", quoteAmount);
-        formData.set("isSelected", quoteSelected ? "true" : "false");
+        formData.set("supplierName", currentSupplierName);
+        formData.set("amount", currentQuoteAmount);
+        formData.set("isSelected", currentQuoteSelected ? "true" : "false");
         formData.set("quoteFile", preparedFile);
 
         const res = await addWorkOrderQuoteAction(condoSlug, {}, formData);
@@ -264,6 +363,7 @@ export function ManageWorkOrderModalBody({
           if (quoteFileInputRef.current) {
             quoteFileInputRef.current.value = "";
           }
+          setQuoteFileInputKey((k) => k + 1);
           router.refresh();
         }
       } catch (err) {
@@ -278,6 +378,7 @@ export function ManageWorkOrderModalBody({
   }
 
   function handleDeleteQuote(quoteId: string) {
+    if (quotePending) return;
     setDeletingQuoteId(quoteId);
     setQuoteState({});
     startQuoteTransition(async () => {
@@ -298,6 +399,32 @@ export function ManageWorkOrderModalBody({
         });
       } finally {
         setDeletingQuoteId(null);
+      }
+    });
+  }
+
+  function handleSelectWinningQuote(quoteId: string) {
+    if (quotePending) return;
+    setSelectingQuoteId(quoteId);
+    setQuoteState({});
+    startQuoteTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("quoteId", quoteId);
+        const res = await selectWinningQuoteAction(condoSlug, fd);
+        setQuoteState(res);
+        if (res.success) {
+          router.refresh();
+        }
+      } catch (err) {
+        setQuoteState({
+          error:
+            err instanceof Error
+              ? `Erro ao marcar orçamento vencedor: ${err.message}`
+              : "Não foi possível marcar o orçamento vencedor.",
+        });
+      } finally {
+        setSelectingQuoteId(null);
       }
     });
   }
@@ -508,19 +635,44 @@ export function ManageWorkOrderModalBody({
                 {wo.quotes.map((q) => (
                   <div
                     key={q.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-2 p-3 text-xs",
+                      q.isSelected && "bg-emerald-50/40"
+                    )}
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-slate-900">{q.supplierName}</span>
-                        {q.isSelected && <Badge variant="success">Escolhido</Badge>}
+                        {q.isSelected && (
+                          <Badge variant="success" className="gap-1">
+                            <Trophy className="h-3 w-3" />
+                            Vencedor
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-slate-500">
                         Valor: <strong>{formatCentsBRL(q.amountCents)}</strong> • {q.fileName} (
                         {formatFileSize(q.fileSize)})
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!q.isSelected && isAdmin && isWritable && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                          disabled={
+                            quotePending ||
+                            selectingQuoteId === q.id ||
+                            deletingQuoteId === q.id
+                          }
+                          onClick={() => handleSelectWinningQuote(q.id)}
+                        >
+                          <Trophy className="h-3.5 w-3.5" />
+                          {selectingQuoteId === q.id ? "Salvando..." : "Marcar vencedor"}
+                        </Button>
+                      )}
                       <a
                         href={buildSignedFileUrl("condo-work-orders", q.filePath)}
                         target="_blank"
@@ -538,7 +690,12 @@ export function ManageWorkOrderModalBody({
                         aria-label={`Excluir orçamento de ${q.supplierName}`}
                         title="Excluir orçamento"
                         className="h-8 w-8 text-red-600 hover:bg-red-50"
-                        disabled={!isWritable || quotePending || deletingQuoteId === q.id}
+                        disabled={
+                          !isWritable ||
+                          quotePending ||
+                          deletingQuoteId === q.id ||
+                          selectingQuoteId === q.id
+                        }
                         onClick={() => handleDeleteQuote(q.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -550,6 +707,17 @@ export function ManageWorkOrderModalBody({
             )}
           </div>
 
+          {quoteState.error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {quoteState.error}
+            </div>
+          )}
+          {quoteState.success && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              {quoteState.success}
+            </div>
+          )}
+
           {/* Formulário de novo orçamento */}
           <form
             onSubmit={handleAddQuote}
@@ -559,16 +727,6 @@ export function ManageWorkOrderModalBody({
               <FileSpreadsheet className="h-4 w-4 text-teal-700" />
               Anexar orçamento (PDF ou imagem)
             </p>
-            {quoteState.error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {quoteState.error}
-              </div>
-            )}
-            {quoteState.success && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                {quoteState.success}
-              </div>
-            )}
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
@@ -580,39 +738,31 @@ export function ManageWorkOrderModalBody({
                   onChange={(e) => setSupplierName(e.target.value)}
                   placeholder="Ex.: EletroPredial"
                   required
-                  disabled={!isWritable}
+                  disabled={!isWritable || quotePending}
                 />
               </div>
               <div>
                 <Label htmlFor="quote-amount" className="text-xs">Valor do orçamento (R$)</Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-                    R$
-                  </span>
-                  <Input
-                    id="quote-amount"
-                    name="amount"
-                    inputMode="numeric"
-                    value={quoteAmount}
-                    onChange={(e) => setQuoteAmount(formatBrlInputMask(e.target.value))}
-                    placeholder="0,00"
-                    className="pl-9"
-                    disabled={!isWritable}
-                  />
-                </div>
+                <BrlCurrencyInput
+                  id="quote-amount"
+                  name="amount"
+                  value={quoteAmount}
+                  onValueChange={setQuoteAmount}
+                  disabled={!isWritable || quotePending}
+                />
               </div>
               <div>
                 <Label htmlFor="quote-file" className="text-xs">Arquivo (PDF/imagem até 4 MB) *</Label>
                 <Input
+                  key={quoteFileInputKey}
                   ref={quoteFileInputRef}
                   id="quote-file"
                   name="quoteFile"
                   type="file"
-                  required
                   accept="application/pdf,image/jpeg,image/png,image/webp"
                   onChange={(e) => setSelectedQuoteFile(e.target.files?.[0] ?? null)}
                   className="h-auto bg-white py-1.5 text-xs"
-                  disabled={!isWritable}
+                  disabled={!isWritable || quotePending}
                 />
                 {selectedQuoteFile && (
                   <div className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-[11px] text-slate-600">
@@ -624,6 +774,7 @@ export function ManageWorkOrderModalBody({
                       onClick={() => {
                         setSelectedQuoteFile(null);
                         if (quoteFileInputRef.current) quoteFileInputRef.current.value = "";
+                        setQuoteFileInputKey((k) => k + 1);
                       }}
                       className="text-red-600 hover:text-red-700"
                       aria-label="Remover arquivo selecionado"
@@ -641,13 +792,16 @@ export function ManageWorkOrderModalBody({
                   type="checkbox"
                   checked={quoteSelected}
                   onChange={(e) => setQuoteSelected(e.target.checked)}
+                  disabled={!isWritable || quotePending}
                   className="h-4 w-4 accent-teal-700"
                 />
                 <span>Marcar como orçamento vencedor</span>
               </label>
               <Button type="submit" size="sm" variant="secondary" disabled={!isWritable || quotePending}>
                 <Plus className="h-3.5 w-3.5" />
-                {quotePending ? "Anexando..." : "Anexar orçamento"}
+                {quotePending && !deletingQuoteId && !selectingQuoteId
+                  ? "Anexando..."
+                  : "Anexar orçamento"}
               </Button>
             </div>
           </form>
@@ -981,21 +1135,13 @@ export function ManageWorkOrderModalBody({
             {isAdmin && (
               <div>
                 <Label htmlFor="wo-final-cost">Valor final pago (R$)</Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-                    R$
-                  </span>
-                  <Input
-                    id="wo-final-cost"
-                    name="finalCost"
-                    inputMode="numeric"
-                    value={finalCost}
-                    onChange={(e) => setFinalCost(formatBrlInputMask(e.target.value))}
-                    placeholder="0,00"
-                    className="pl-9"
-                    disabled={!isWritable}
-                  />
-                </div>
+                <BrlCurrencyInput
+                  id="wo-final-cost"
+                  name="finalCost"
+                  value={finalCost}
+                  onValueChange={setFinalCost}
+                  disabled={!isWritable}
+                />
               </div>
             )}
           </div>
@@ -1436,7 +1582,20 @@ export function WorkOrdersWorkspace({
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredOrders.map((wo) => (
-                        <tr key={wo.id} className="hover:bg-slate-50/60">
+                        <tr
+                          key={wo.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Abrir detalhes da ${wo.code} — ${wo.title}`}
+                          onClick={() => setSelectedWoId(wo.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedWoId(wo.id);
+                            }
+                          }}
+                          className="group cursor-pointer transition-colors hover:bg-teal-50/40 focus-visible:bg-teal-50/50 focus-visible:outline-none"
+                        >
                           <td className="px-5 py-3.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700">
@@ -1451,7 +1610,9 @@ export function WorkOrdersWorkspace({
                                 </Badge>
                               )}
                             </div>
-                            <p className="mt-1 font-semibold text-slate-900">{wo.title}</p>
+                            <p className="mt-1 font-semibold text-slate-900 group-hover:text-teal-800">
+                              {wo.title}
+                            </p>
                             {wo.location && (
                               <p className="text-xs text-slate-500">Local: {wo.location}</p>
                             )}
@@ -1482,7 +1643,11 @@ export function WorkOrdersWorkspace({
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => setSelectedWoId(wo.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedWoId(wo.id);
+                              }}
+                              onKeyDown={(e) => e.stopPropagation()}
                             >
                               <Settings2 className="h-3.5 w-3.5" />
                               Abrir detalhes
@@ -1701,20 +1866,12 @@ export function WorkOrdersWorkspace({
             </div>
             <div>
               <Label htmlFor="wo-est">Valor estipulado (R$)</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-                  R$
-                </span>
-                <Input
-                  id="wo-est"
-                  name="estimatedCost"
-                  inputMode="numeric"
-                  value={woEstimatedCost}
-                  onChange={(e) => setWoEstimatedCost(formatBrlInputMask(e.target.value))}
-                  placeholder="0,00"
-                  className="pl-9"
-                />
-              </div>
+              <BrlCurrencyInput
+                id="wo-est"
+                name="estimatedCost"
+                value={woEstimatedCost}
+                onValueChange={setWoEstimatedCost}
+              />
             </div>
           </div>
 

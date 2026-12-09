@@ -16,6 +16,7 @@ import {
   createWorkOrderSchema,
   dispatchWorkOrderSchema,
   respondOfferSchema,
+  selectWinningQuoteSchema,
   startExecutionSchema,
   updateWorkOrderStatusSchema,
   type WorkOrderAttachmentMeta,
@@ -25,7 +26,9 @@ import {
   canMoveWorkOrderToExecution,
   canTransitionWorkOrder,
   generateWorkOrderCode,
+  MAX_BRL_CENTS,
   parseBrlToCents,
+  resolveWorkOrderUploadMimeType,
   WORK_ORDER_STATUS_LABELS,
   type WorkOrderStatus,
 } from "@/modules/work-orders/workflow";
@@ -131,8 +134,18 @@ async function uploadWorkOrderFiles(
   if (files.length > 3) {
     return { ok: false, error: "Envie no máximo 3 fotos/arquivos por vez." };
   }
-  for (const file of files) {
-    const check = validateUploadFile("condo-work-orders", file);
+  const resolvedFiles = files.map((file) => ({
+    file,
+    fileName: file.name || "arquivo",
+    contentType: resolveWorkOrderUploadMimeType(file.name || "arquivo", file.type),
+  }));
+
+  for (const item of resolvedFiles) {
+    const check = validateUploadFile("condo-work-orders", {
+      name: item.fileName,
+      type: item.contentType,
+      size: item.file.size,
+    });
     if (!check.ok) return { ok: false, error: check.error };
   }
 
@@ -141,16 +154,16 @@ async function uploadWorkOrderFiles(
     : await createSupabaseServerClient();
   const uploaded: WorkOrderAttachmentMeta[] = [];
 
-  for (const file of files) {
+  for (const item of resolvedFiles) {
     const storagePath = buildTenantStoragePath({
       condominiumId,
       entityId: workOrderId,
-      fileName: file.name,
+      fileName: item.fileName,
     });
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const buffer = Buffer.from(await item.file.arrayBuffer());
     const { error } = await storageClient.storage
       .from("condo-work-orders")
-      .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+      .upload(storagePath, buffer, { contentType: item.contentType, upsert: false });
 
     if (error) {
       if (uploaded.length > 0) {
@@ -158,10 +171,10 @@ async function uploadWorkOrderFiles(
           .from("condo-work-orders")
           .remove(uploaded.map((u) => u.path));
       }
-      return { ok: false, error: `Falha ao enviar "${file.name}": ${error.message}` };
+      return { ok: false, error: `Falha ao enviar "${item.fileName}": ${error.message}` };
     }
 
-    uploaded.push({ path: storagePath, name: file.name, size: file.size });
+    uploaded.push({ path: storagePath, name: item.fileName, size: item.file.size });
   }
 
   return { ok: true, uploaded };
@@ -199,6 +212,11 @@ export async function createWorkOrderAction(
     .getAll("beforePhotos")
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
 
+  const estimatedCostCents = parseBrlToCents(parsed.data.estimatedCostRaw);
+  if (estimatedCostCents !== null && estimatedCostCents > MAX_BRL_CENTS) {
+    return { error: "Valor estipulado excede o limite suportado." };
+  }
+
   const workOrderId = crypto.randomUUID();
   const uploadRes = await uploadWorkOrderFiles(
     ctx.condominium.id,
@@ -208,7 +226,6 @@ export async function createWorkOrderAction(
   );
   if (!uploadRes.ok) return { error: uploadRes.error };
 
-  const estimatedCostCents = parseBrlToCents(parsed.data.estimatedCostRaw);
   const code = generateWorkOrderCode();
   const supabase = await createSupabaseServerClient();
 
@@ -253,7 +270,8 @@ export async function createWorkOrderAction(
 
   if (insertErr) {
     if (uploadRes.uploaded.length > 0) {
-      await supabase.storage
+      const cleanupClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
+      await cleanupClient.storage
         .from("condo-work-orders")
         .remove(uploadRes.uploaded.map((u) => u.path));
     }
@@ -647,6 +665,9 @@ export async function updateWorkOrderStatusAction(
   }
   if (ctx.isAdmin) {
     const finalCents = parseBrlToCents(parsed.data.finalCostRaw);
+    if (finalCents !== null && finalCents > MAX_BRL_CENTS) {
+      return { error: "Valor final excede o limite suportado." };
+    }
     if (finalCents !== null) patch.final_cost_cents = finalCents;
     if (parsed.data.isPublicToResidents !== undefined) {
       patch.is_public_to_residents = parsed.data.isPublicToResidents;
@@ -720,8 +741,19 @@ export async function addWorkOrderQuoteAction(
     return { error: "Anexe o arquivo do orçamento (PDF ou imagem até 5 MB)." };
   }
 
-  const check = validateUploadFile("condo-work-orders", file);
+  const fileName = file.name || "orcamento";
+  const contentType = resolveWorkOrderUploadMimeType(fileName, file.type);
+  const check = validateUploadFile("condo-work-orders", {
+    name: fileName,
+    type: contentType,
+    size: file.size,
+  });
   if (!check.ok) return { error: check.error };
+
+  const amountCents = parseBrlToCents(parsed.data.amountRaw);
+  if (amountCents !== null && amountCents > MAX_BRL_CENTS) {
+    return { error: "Valor do orçamento excede o limite suportado." };
+  }
 
   const supabase = await createSupabaseServerClient();
   const { data: wo } = await supabase
@@ -733,51 +765,106 @@ export async function addWorkOrderQuoteAction(
 
   if (!wo) return { error: "Ordem de serviço não encontrada." };
 
+  const quoteId = crypto.randomUUID();
   const storagePath = buildTenantStoragePath({
     condominiumId: ctx.condominium.id,
-    entityId: `${wo.id}/quotes`,
-    fileName: file.name,
+    entityId: `${wo.id}/quotes/${quoteId}`,
+    fileName,
   });
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const storageClient = ctx.profile.is_superadmin ? createSupabaseAdminClient() : supabase;
   const { error: uploadErr } = await storageClient.storage
     .from("condo-work-orders")
-    .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+    .upload(storagePath, buffer, { contentType, upsert: false });
 
   if (uploadErr) {
     return { error: `Falha ao enviar orçamento: ${uploadErr.message}` };
   }
 
+  let previousSelectedIds: string[] = [];
   if (parsed.data.isSelected) {
-    await supabase
+    const { data: prevSelected } = await supabase
+      .from("work_order_quotes")
+      .select("id")
+      .eq("work_order_id", wo.id)
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("is_selected", true);
+
+    previousSelectedIds = (prevSelected ?? []).map((row) => row.id as string);
+
+    if (previousSelectedIds.length > 0) {
+      const { error: unsetErr } = await supabase
+        .from("work_order_quotes")
+        .update({ is_selected: false })
+        .eq("work_order_id", wo.id)
+        .eq("condominium_id", ctx.condominium.id)
+        .eq("is_selected", true);
+
+      if (unsetErr) {
+        await storageClient.storage.from("condo-work-orders").remove([storagePath]);
+        return {
+          error: `Não foi possível desmarcar o orçamento vencedor anterior: ${unsetErr.message}`,
+        };
+      }
+    }
+  }
+
+  const insertPayload = {
+    id: quoteId,
+    condominium_id: ctx.condominium.id,
+    work_order_id: wo.id,
+    supplier_name: parsed.data.supplierName,
+    amount_cents: amountCents,
+    file_path: storagePath,
+    file_name: fileName,
+    file_size: file.size,
+    is_selected: parsed.data.isSelected,
+    notes: parsed.data.notes || null,
+    uploaded_by: ctx.user.id,
+  };
+
+  let { data: quote, error: insertErr } = await supabase
+    .from("work_order_quotes")
+    .insert(insertPayload)
+    .select("id")
+    .single();
+
+  // Em caso de corrida no índice único uq_work_order_quotes_single_selected, limpa vencedor e tenta 1 vez
+  if (insertErr?.code === "23505" && parsed.data.isSelected) {
+    const { error: retryUnsetErr } = await supabase
       .from("work_order_quotes")
       .update({ is_selected: false })
       .eq("work_order_id", wo.id)
       .eq("condominium_id", ctx.condominium.id)
       .eq("is_selected", true);
+
+    if (!retryUnsetErr) {
+      const retry = await supabase
+        .from("work_order_quotes")
+        .insert(insertPayload)
+        .select("id")
+        .single();
+      quote = retry.data;
+      insertErr = retry.error;
+    }
   }
 
-  const amountCents = parseBrlToCents(parsed.data.amountRaw);
-  const { data: quote, error: insertErr } = await supabase
-    .from("work_order_quotes")
-    .insert({
-      condominium_id: ctx.condominium.id,
-      work_order_id: wo.id,
-      supplier_name: parsed.data.supplierName,
-      amount_cents: amountCents,
-      file_path: storagePath,
-      file_name: file.name,
-      file_size: file.size,
-      is_selected: parsed.data.isSelected,
-      notes: parsed.data.notes || null,
-      uploaded_by: ctx.user.id,
-    })
-    .select("id")
-    .single();
-
   if (insertErr || !quote) {
+    if (previousSelectedIds.length > 0) {
+      await supabase
+        .from("work_order_quotes")
+        .update({ is_selected: true })
+        .eq("id", previousSelectedIds[0]!)
+        .eq("condominium_id", ctx.condominium.id);
+    }
     await storageClient.storage.from("condo-work-orders").remove([storagePath]);
+    if (insertErr?.code === "23505") {
+      return {
+        error:
+          "Já existe outro orçamento marcado como vencedor para esta OS. Desmarque ou tente novamente.",
+      };
+    }
     return { error: insertErr?.message ?? "Não foi possível salvar o orçamento." };
   }
 
@@ -791,12 +878,114 @@ export async function addWorkOrderQuoteAction(
       work_order_id: wo.id,
       supplier_name: parsed.data.supplierName,
       amount_cents: amountCents,
+      is_selected: parsed.data.isSelected,
     },
   });
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
   revalidatePath(`/work-orders`);
   return { success: `Orçamento de "${parsed.data.supplierName}" anexado.` };
+}
+
+export async function selectWinningQuoteAction(
+  condoSlug: string,
+  formData: FormData
+): Promise<WorkOrderActionState> {
+  const ctx = await requireCondoContext(condoSlug);
+  if (!ctx.isAdmin) {
+    return { error: "Apenas síndico ou subsíndico pode definir o orçamento vencedor." };
+  }
+  if (!ctx.isWritable) {
+    return { error: "Condomínio suspenso: escrita bloqueada." };
+  }
+
+  const parsed = selectWinningQuoteSchema.safeParse({
+    quoteId: formData.get("quoteId")?.toString() ?? "",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Orçamento inválido." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: quote, error: fetchErr } = await supabase
+    .from("work_order_quotes")
+    .select("id, work_order_id, supplier_name, is_selected")
+    .eq("id", parsed.data.quoteId)
+    .eq("condominium_id", ctx.condominium.id)
+    .single();
+
+  if (fetchErr || !quote) {
+    return { error: "Orçamento não encontrado ou sem permissão." };
+  }
+
+  if (quote.is_selected) {
+    return { success: `Orçamento de "${quote.supplier_name}" já está marcado como vencedor.` };
+  }
+
+  const { data: prevSelected } = await supabase
+    .from("work_order_quotes")
+    .select("id")
+    .eq("work_order_id", quote.work_order_id)
+    .eq("condominium_id", ctx.condominium.id)
+    .eq("is_selected", true);
+
+  const previousSelectedIds = (prevSelected ?? [])
+    .map((row) => row.id as string)
+    .filter((id) => id !== quote.id);
+
+  if (previousSelectedIds.length > 0) {
+    const { error: unsetErr } = await supabase
+      .from("work_order_quotes")
+      .update({ is_selected: false })
+      .eq("work_order_id", quote.work_order_id)
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("is_selected", true);
+
+    if (unsetErr) {
+      return {
+        error: `Não foi possível desmarcar o orçamento vencedor anterior: ${unsetErr.message}`,
+      };
+    }
+  }
+
+  const { error: selectErr } = await supabase
+    .from("work_order_quotes")
+    .update({ is_selected: true })
+    .eq("id", quote.id)
+    .eq("condominium_id", ctx.condominium.id);
+
+  if (selectErr) {
+    if (previousSelectedIds.length > 0) {
+      await supabase
+        .from("work_order_quotes")
+        .update({ is_selected: true })
+        .eq("id", previousSelectedIds[0]!)
+        .eq("condominium_id", ctx.condominium.id);
+    }
+    if (selectErr.code === "23505") {
+      return {
+        error: "Outro orçamento foi marcado como vencedor simultaneamente. Tente novamente.",
+      };
+    }
+    return { error: `Não foi possível marcar o orçamento como vencedor: ${selectErr.message}` };
+  }
+
+  await recordAuditLog({
+    condominiumId: ctx.condominium.id,
+    actorId: ctx.user.id,
+    action: "work_order_quote.selected",
+    entityType: "work_order_quote",
+    entityId: quote.id,
+    metadata: {
+      work_order_id: quote.work_order_id,
+      supplier_name: quote.supplier_name,
+      previous_selected_quote_ids: previousSelectedIds,
+    },
+  });
+
+  revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath(`/work-orders`);
+  return { success: `Orçamento de "${quote.supplier_name}" marcado como vencedor.` };
 }
 
 export async function deleteWorkOrderQuoteAction(

@@ -91,6 +91,10 @@ export const addQuoteSchema = z.object({
   isSelected: z.boolean().default(false),
 });
 
+export const selectWinningQuoteSchema = z.object({
+  quoteId: z.string().uuid("Orçamento inválido."),
+});
+
 export const startExecutionSchema = z.object({
   workOrderId: z.string().uuid(),
   quoteWaiverReason: z.string().trim().max(800).optional().or(z.literal("")),

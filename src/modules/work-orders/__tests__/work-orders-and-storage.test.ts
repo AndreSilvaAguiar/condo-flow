@@ -14,8 +14,10 @@ import {
   formatBrlInputMask,
   formatCentsBRL,
   generateWorkOrderCode,
+  MAX_BRL_CENTS,
   normalizeBrazilianPhoneForWhatsApp,
   parseBrlToCents,
+  resolveWorkOrderUploadMimeType,
 } from "@/modules/work-orders/workflow";
 import {
   addQuoteSchema,
@@ -23,6 +25,7 @@ import {
   createWorkOrderSchema,
   providerFinalizeWorkOrderSchema,
   providerLoginSchema,
+  selectWinningQuoteSchema,
   startExecutionSchema,
 } from "@/modules/work-orders/schemas";
 import {
@@ -96,14 +99,64 @@ describe("work-orders workflow & schemas", () => {
     expect(parseBrlToCents("1.250,50")).toBe(125050);
     expect(parseBrlToCents("R$ 350,00")).toBe(35000);
     expect(parseBrlToCents("49.90")).toBe(4990);
+    expect(parseBrlToCents("1.250")).toBe(125000);
+    expect(parseBrlToCents("1.000.000")).toBe(100000000);
+    expect(parseBrlToCents("1250")).toBe(125000);
+    expect(parseBrlToCents("0,00")).toBe(0);
     expect(parseBrlToCents("")).toBeNull();
+    expect(parseBrlToCents("abc")).toBeNull();
+    expect(parseBrlToCents("12abc")).toBeNull();
+    expect(parseBrlToCents("-10,00")).toBeNull();
     expect(formatCentsBRL(125050)).toContain("1.250,50");
 
+    // Live typing sequence ("125050" -> "1.250,50")
     expect(formatBrlInputMask("")).toBe("");
+    expect(formatBrlInputMask("abc")).toBe("");
+    expect(formatBrlInputMask("0")).toBe("");
+    expect(formatBrlInputMask("0,00")).toBe("");
+    expect(formatBrlInputMask("1")).toBe("0,01");
+    expect(formatBrlInputMask("0,012")).toBe("0,12");
+    expect(formatBrlInputMask("0,125")).toBe("1,25");
+    expect(formatBrlInputMask("1,250")).toBe("12,50");
+    expect(formatBrlInputMask("12,505")).toBe("125,05");
+    expect(formatBrlInputMask("125,050")).toBe("1.250,50");
+
+    // Backspace / deleting sequence clears cleanly to ""
+    expect(formatBrlInputMask("1.250,5")).toBe("125,05");
+    expect(formatBrlInputMask("0,1")).toBe("0,01");
+    expect(formatBrlInputMask("0,0")).toBe("");
+
+    // Pasting and max-digit cap (stays safely within Postgres int4 MAX_BRL_CENTS)
     expect(formatBrlInputMask("5")).toBe("0,05");
     expect(formatBrlInputMask("125050")).toBe("1.250,50");
     expect(formatBrlInputMask("R$ 2.500,00")).toBe("2.500,00");
+    expect(formatBrlInputMask("999999999123")).toBe("9.999.999,99");
+    expect(parseBrlToCents(formatBrlInputMask("999999999123"))).toBeLessThanOrEqual(MAX_BRL_CENTS);
     expect(parseBrlToCents(formatBrlInputMask("250000"))).toBe(250000);
+  });
+
+  it("resolves fallback MIME types for quote/work-order uploads when browser omits type", () => {
+    expect(resolveWorkOrderUploadMimeType("orcamento.pdf", "")).toBe("application/pdf");
+    expect(resolveWorkOrderUploadMimeType("ORCAMENTO.PDF", "application/octet-stream")).toBe(
+      "application/pdf"
+    );
+    expect(resolveWorkOrderUploadMimeType("foto.jpeg", "")).toBe("image/jpeg");
+    expect(resolveWorkOrderUploadMimeType("foto.png", "image/png")).toBe("image/png");
+    expect(resolveWorkOrderUploadMimeType("foto.webp", null)).toBe("image/webp");
+    expect(
+      validateUploadFile("condo-work-orders", {
+        name: "orcamento.pdf",
+        type: resolveWorkOrderUploadMimeType("orcamento.pdf", ""),
+        size: 2048,
+      }).ok
+    ).toBe(true);
+    expect(
+      validateUploadFile("condo-work-orders", {
+        name: "script.exe",
+        type: resolveWorkOrderUploadMimeType("script.exe", ""),
+        size: 1024,
+      }).ok
+    ).toBe(false);
   });
 
   it("generates readable OS codes", () => {
@@ -221,10 +274,22 @@ describe("work-orders workflow & schemas", () => {
       addQuoteSchema.safeParse({
         workOrderId: "11111111-1111-4111-8111-111111111111",
         supplierName: "EletroPredial",
-        amount: "1.450,00",
+        amountRaw: "1.450,00",
         isSelected: true,
       }).success
     ).toBe(true);
+
+    expect(
+      selectWinningQuoteSchema.safeParse({
+        quoteId: "22222222-2222-4222-8222-222222222222",
+      }).success
+    ).toBe(true);
+
+    expect(
+      selectWinningQuoteSchema.safeParse({
+        quoteId: "not-a-uuid",
+      }).success
+    ).toBe(false);
 
     expect(
       startExecutionSchema.safeParse({

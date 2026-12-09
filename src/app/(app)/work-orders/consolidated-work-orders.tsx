@@ -67,6 +67,7 @@ function WorkOrderSummaryRow({
     <div
       role="button"
       tabIndex={0}
+      aria-label={`Abrir detalhes da ${wo.code} — ${wo.title}`}
       onClick={onSelect}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -74,7 +75,7 @@ function WorkOrderSummaryRow({
           onSelect();
         }
       }}
-      className="group flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-teal-400 hover:shadow-sm sm:flex-row sm:items-center"
+      className="group flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-teal-400 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:flex-row sm:items-center"
     >
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -131,6 +132,7 @@ function WorkOrderSummaryRow({
             e.stopPropagation();
             onSelect();
           }}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <Settings2 className="h-3.5 w-3.5" />
           Detalhar

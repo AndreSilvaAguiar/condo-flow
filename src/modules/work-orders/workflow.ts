@@ -184,15 +184,38 @@ export function generateWorkOrderCode(now: Date = new Date()): string {
   return `OS-${year}-${suffix}`;
 }
 
+export const MAX_BRL_CENTS = 2_147_483_647;
+const MAX_BRL_MASK_DIGITS = 9;
+
+const WORK_ORDER_EXTENSION_MIME_MAP: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
+
+export function resolveWorkOrderUploadMimeType(fileName: string, rawType?: string | null): string {
+  const normalizedType = (rawType ?? "").trim().toLowerCase();
+  if (normalizedType && normalizedType !== "application/octet-stream") {
+    return normalizedType;
+  }
+  const dotIdx = fileName.lastIndexOf(".");
+  if (dotIdx === -1) return normalizedType;
+  const ext = fileName.slice(dotIdx).toLowerCase();
+  return WORK_ORDER_EXTENSION_MIME_MAP[ext] ?? normalizedType;
+}
+
 export function formatBrlInputMask(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 11);
+  const digits = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, MAX_BRL_MASK_DIGITS);
   if (!digits) return "";
   const cents = Number.parseInt(digits, 10);
-  if (Number.isNaN(cents)) return "";
-  return (cents / 100).toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  if (Number.isNaN(cents) || cents <= 0) return "";
+  const intPart = Math.floor(cents / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const decPart = String(cents % 100).padStart(2, "0");
+  return `${intPart},${decPart}`;
 }
 
 export function parseBrlToCents(raw: string | null | undefined): number | null {
@@ -200,17 +223,23 @@ export function parseBrlToCents(raw: string | null | undefined): number | null {
   const cleaned = raw.replace(/[R$\s]/g, "").trim();
   if (!cleaned) return null;
 
-  // Suporta formatos "1.250,50", "1250,50" e "1250.50"
+  // Suporta formatos "1.250,50", "1250,50", "1.250" (milhar), "1250.50" e "1250"
   let normalized = cleaned;
   if (cleaned.includes(",") && cleaned.includes(".")) {
     normalized = cleaned.replace(/\./g, "").replace(",", ".");
   } else if (cleaned.includes(",")) {
     normalized = cleaned.replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    normalized = cleaned.replace(/\./g, "");
   }
 
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+
   const parsed = Number.parseFloat(normalized);
-  if (Number.isNaN(parsed) || parsed < 0) return null;
-  return Math.round(parsed * 100);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  const cents = Math.round(parsed * 100);
+  if (!Number.isSafeInteger(cents)) return null;
+  return cents;
 }
 
 export function formatCentsBRL(cents: number | null | undefined): string {
