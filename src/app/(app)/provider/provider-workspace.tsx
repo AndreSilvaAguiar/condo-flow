@@ -117,7 +117,7 @@ interface ProviderWorkspaceProps {
 }
 
 type PortalTab = "mine" | "available";
-type MineStatusFilter = "all" | "executing" | "quoted" | "open" | "completed" | "canceled";
+type MineStatusFilter = "all" | "open" | "in_progress" | "scheduled" | "accepted" | "completed" | "canceled";
 type ModalSubTab = "quote" | "progress" | "complete";
 
 const EXECUTING_STATUSES: readonly WorkOrderStatus[] = ["in_progress", "accepted", "scheduled"];
@@ -1706,9 +1706,7 @@ export function ProviderWorkspace({
   userName,
   hasOtherContexts,
 }: ProviderWorkspaceProps) {
-  const initialMineCount = workOrders.filter(
-    (wo) => wo.isAssignedToMe || wo.myQuote !== null
-  ).length;
+  const initialMineCount = workOrders.filter((wo) => wo.isAssignedToMe).length;
   const initialAvailableCount = workOrders.filter((wo) => wo.isAvailableForMe).length;
 
   const [activeTab, setActiveTab] = useState<PortalTab>(
@@ -1719,7 +1717,7 @@ export function ProviderWorkspace({
   const [statusFilter, setStatusFilter] = useState<MineStatusFilter>("all");
   const [selectedWoId, setSelectedWoId] = useState<string | null>(null);
 
-  // Consolida condomínios únicos (preservando todas as especialidades se houver >1 vínculo no mesmo condomínio)
+  // Consolida condomínios únicos (preservando especialidades e contagem de OS em aberto)
   const linkedCondos = useMemo(() => {
     const map = new Map<
       string,
@@ -1731,6 +1729,8 @@ export function ProviderWorkspace({
         isWritable: boolean;
         specialties: WorkOrderCategory[];
         companyNames: string[];
+        availableCount: number;
+        assignedCount: number;
       }
     >();
     for (const link of providerLinks) {
@@ -1751,14 +1751,26 @@ export function ProviderWorkspace({
           isWritable: link.isWritable,
           specialties: [link.specialty],
           companyNames: [link.companyName],
+          availableCount: 0,
+          assignedCount: 0,
         });
       }
     }
+    for (const wo of workOrders) {
+      const item = map.get(wo.condominiumId);
+      if (!item) continue;
+      if (wo.isAvailableForMe) item.availableCount += 1;
+      if (wo.isAssignedToMe) item.assignedCount += 1;
+    }
     return Array.from(map.values()).sort((a, b) => a.condoName.localeCompare(b.condoName, "pt-BR"));
-  }, [providerLinks]);
+  }, [providerLinks, workOrders]);
 
   const hasMultipleCondos = linkedCondos.length > 1;
-  const showCondoSelector = providerLinks.length > 1 && linkedCondos.length > 1;
+  const showCondoSelector = linkedCondos.length > 1;
+  const selectedCondoCard =
+    condoFilter !== "all"
+      ? linkedCondos.find((c) => c.condominiumId === condoFilter) ?? null
+      : null;
 
   // Contagens KPI & Abas
   const kpiCounts = useMemo(() => {
@@ -1769,7 +1781,7 @@ export function ProviderWorkspace({
     let mineTotal = 0;
 
     for (const wo of workOrders) {
-      if (wo.isAssignedToMe || wo.myQuote !== null) {
+      if (wo.isAssignedToMe) {
         mineTotal += 1;
       }
       if (wo.isAssignedToMe && isExecutingStatus(wo.status)) {
@@ -1794,7 +1806,7 @@ export function ProviderWorkspace({
 
     return workOrders.filter((wo) => {
       if (activeTab === "mine") {
-        if (!wo.isAssignedToMe && wo.myQuote === null) return false;
+        if (!wo.isAssignedToMe) return false;
       } else {
         if (!wo.isAvailableForMe) return false;
       }
@@ -1804,13 +1816,7 @@ export function ProviderWorkspace({
       }
 
       if (activeTab === "mine" && statusFilter !== "all") {
-        if (statusFilter === "executing") {
-          if (!(wo.isAssignedToMe && isExecutingStatus(wo.status))) return false;
-        } else if (statusFilter === "quoted") {
-          if (wo.myQuote === null) return false;
-        } else if (statusFilter === "completed") {
-          if (!(wo.isAssignedToMe && wo.status === "completed")) return false;
-        } else if (wo.status !== statusFilter) {
+        if (wo.status !== statusFilter) {
           return false;
         }
       }
@@ -1853,18 +1859,13 @@ export function ProviderWorkspace({
     [workOrders, selectedWoId]
   );
 
-  const isKpiActive = (key: "executing" | "available" | "quoted" | "completed") => {
-    if (key === "available") return activeTab === "available";
-    return activeTab === "mine" && statusFilter === key;
-  };
-
-  function handleKpiClick(key: "executing" | "available" | "quoted" | "completed") {
-    if (key === "available") {
-      setActiveTab("available");
+  function handleCondoCardClick(condominiumId: string) {
+    if (condoFilter === condominiumId && activeTab === "available") {
+      setCondoFilter("all");
       return;
     }
-    setActiveTab("mine");
-    setStatusFilter((prev) => (activeTab === "mine" && prev === key ? "all" : key));
+    setCondoFilter(condominiumId);
+    setActiveTab("available");
   }
 
   return (
@@ -1877,16 +1878,9 @@ export function ProviderWorkspace({
               <Wrench className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-medium text-slate-500">
-                  {BRAND.name} • {userName}
-                </p>
-                <Badge variant="default" className="gap-1">
-                  <Building2 className="h-3 w-3" />
-                  {linkedCondos.length}{" "}
-                  {linkedCondos.length === 1 ? "condomínio vinculado" : "condomínios vinculados"}
-                </Badge>
-              </div>
+              <p className="text-xs font-medium text-slate-500">
+                {BRAND.name} • {userName}
+              </p>
               <h1 className="text-xl font-bold tracking-tight text-slate-900">
                 Portal do Prestador
               </h1>
@@ -1911,53 +1905,71 @@ export function ProviderWorkspace({
           </div>
         </header>
 
-        {/* 4 Cards KPI clicáveis */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            {
-              key: "executing" as const,
-              label: "Minhas OS (Em Execução)",
-              value: kpiCounts.executing,
-              tone: "text-amber-700",
-            },
-            {
-              key: "available" as const,
-              label: "OS Disponíveis (Abertas)",
-              value: kpiCounts.available,
-              tone: "text-teal-700",
-            },
-            {
-              key: "quoted" as const,
-              label: "Orçamento Enviado",
-              value: kpiCounts.quoted,
-              tone: "text-slate-900",
-            },
-            {
-              key: "completed" as const,
-              label: "Finalizadas",
-              value: kpiCounts.completed,
-              tone: "text-emerald-700",
-            },
-          ].map((kpi) => {
-            const active = isKpiActive(kpi.key);
-            return (
-              <button
-                key={kpi.key}
-                type="button"
-                onClick={() => handleKpiClick(kpi.key)}
-                className={cn(
-                  "rounded-xl border bg-white p-4 text-left transition hover:border-teal-400",
-                  active ? "border-teal-600 ring-1 ring-teal-600" : "border-slate-200"
-                )}
-              >
-                <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
-                <p className={cn("mt-1 text-2xl font-bold", kpi.tone)}>{kpi.value}</p>
-              </button>
-            );
-          })}
-        </div>
+        {/* Card de Condomínios Vinculados — clicar exibe as OS em aberto do condomínio */}
+        <Card>
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-teal-700" />
+                <h2 className="text-sm font-semibold text-slate-900">Condomínios vinculados</h2>
+                <span className="text-xs text-slate-500">
+                  • clique em um condomínio para ver as OS em aberto
+                </span>
+              </div>
+              {selectedCondoCard && (
+                <button
+                  type="button"
+                  onClick={() => setCondoFilter("all")}
+                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                >
+                  Filtrando: {selectedCondoCard.condoName}
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
 
-        {/* Abas principais */}
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {linkedCondos.map((condo) => {
+                const isSelected = condoFilter === condo.condominiumId;
+                return (
+                  <button
+                    key={condo.condominiumId}
+                    type="button"
+                    onClick={() => handleCondoCardClick(condo.condominiumId)}
+                    className={cn(
+                      "flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition hover:border-teal-400 hover:shadow-xs",
+                      isSelected
+                        ? "border-teal-600 bg-teal-50/50 ring-1 ring-teal-600"
+                        : "border-slate-200 bg-white"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-900">{condo.condoName}</p>
+                      <Badge variant={condoStatusBadgeVariant(condo.condoStatus)}>
+                        {CONDO_STATUS_LABELS[condo.condoStatus]}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                      <div className="flex flex-wrap gap-1">
+                        {condo.specialties.map((spec) => (
+                          <Badge key={spec} variant="secondary">
+                            {WORK_ORDER_CATEGORY_LABELS[spec] ?? spec}
+                          </Badge>
+                        ))}
+                      </div>
+                      <span className="font-medium text-teal-700">
+                        {condo.availableCount}{" "}
+                        {condo.availableCount === 1 ? "OS em aberto" : "OS em aberto"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Abas principais: OS Assumidas (com filtro por situação) e OS Disponíveis */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -1970,7 +1982,7 @@ export function ProviderWorkspace({
             )}
           >
             <ClipboardList className="h-4 w-4" />
-            Minhas OS
+            OS Assumidas
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs",
@@ -2026,7 +2038,7 @@ export function ProviderWorkspace({
                 onChange={(e) => setCondoFilter(e.target.value)}
                 className="sm:w-64"
               >
-                <option value="all">Todos os condomínios (agrupados)</option>
+                <option value="all">Todos os condomínios</option>
                 {linkedCondos.map((c) => (
                   <option key={c.condominiumId} value={c.condominiumId}>
                     {c.condoName}
@@ -2037,17 +2049,18 @@ export function ProviderWorkspace({
 
             {activeTab === "mine" && (
               <Select
-                aria-label="Filtrar por status"
+                aria-label="Filtrar por situação"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as MineStatusFilter)}
                 className="sm:w-52"
               >
-                <option value="all">Todos os status</option>
-                <option value="executing">Em Execução / Agendadas</option>
-                <option value="quoted">Com Orçamento Enviado</option>
+                <option value="all">Todas as situações</option>
                 <option value="open">Em Aberto</option>
-                <option value="completed">Finalizadas</option>
-                <option value="canceled">Canceladas</option>
+                <option value="in_progress">Em Execução</option>
+                <option value="scheduled">Agendada</option>
+                <option value="accepted">Aceita</option>
+                <option value="completed">Finalizada</option>
+                <option value="canceled">Cancelada</option>
               </Select>
             )}
           </CardContent>

@@ -325,3 +325,132 @@ export async function acceptInvitationAction(rawToken: string): Promise<AuthActi
 
   redirect(`/c/${condo.slug}/dashboard`);
 }
+
+export async function activateInvitationWithNewAccountAction(
+  rawToken: string,
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  const tokenHash = hashInviteToken(rawToken);
+  const admin = createSupabaseAdminClient();
+
+  const { data: invite } = await admin
+    .from("invitations")
+    .select("*, condominium:condominiums(id, slug, status)")
+    .eq("token_hash", tokenHash)
+    .single();
+
+  if (!invite) return { error: "Convite inválido ou não encontrado." };
+  if (invite.accepted_at) return { error: "Este convite já foi utilizado." };
+  if (isInvitationExpired(invite.expires_at)) {
+    return { error: "Este convite expirou. Peça um novo convite ao síndico." };
+  }
+
+  const condo = Array.isArray(invite.condominium) ? invite.condominium[0] : invite.condominium;
+  if (!condo || condo.status === "suspended") {
+    return { error: "Este condomínio está temporariamente suspenso." };
+  }
+
+  const parsed = signupSchema.safeParse({
+    fullName: formData.get("fullName"),
+    phone: formData.get("phone"),
+    email: invite.email,
+    password: formData.get("password"),
+    acceptTerms: formData.get("acceptTerms"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Verifique os dados preenchidos." };
+  }
+
+  const normalizedEmail = invite.email.trim().toLowerCase();
+  const nowIso = new Date().toISOString();
+
+  // Verifica se já existe conta para este e-mail
+  const { data: existingProfile } = await admin
+    .from("profiles")
+    .select("id")
+    .ilike("email", normalizedEmail)
+    .maybeSingle();
+
+  if (existingProfile) {
+    return {
+      error:
+        "Já existe uma conta cadastrada com este e-mail. Clique em \"Já tenho conta — Entrar\" para aceitar o convite.",
+    };
+  }
+
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email: normalizedEmail,
+    password: parsed.data.password,
+    email_confirm: true,
+    user_metadata: {
+      full_name: parsed.data.fullName,
+      phone: parsed.data.phone || null,
+      terms_accepted_at: nowIso,
+      terms_version: BRAND.termsVersion,
+    },
+  });
+
+  if (createErr || !created.user) {
+    return { error: createErr?.message || "Não foi possível criar sua conta." };
+  }
+
+  const userId = created.user.id;
+
+  const { error: cmError } = await admin.from("condominium_memberships").upsert(
+    {
+      condominium_id: invite.condominium_id,
+      user_id: userId,
+      role: invite.role,
+      status: "active",
+    },
+    { onConflict: "condominium_id,user_id,role" }
+  );
+
+  if (cmError) {
+    return { error: "Conta criada, mas houve erro ao ativar seu papel no condomínio." };
+  }
+
+  if (invite.unit_id && invite.relationship) {
+    await admin.from("unit_memberships").insert({
+      condominium_id: invite.condominium_id,
+      unit_id: invite.unit_id,
+      user_id: userId,
+      relationship: invite.relationship,
+      status: "active",
+      approved_by: invite.created_by,
+      approved_at: nowIso,
+    });
+  }
+
+  await admin
+    .from("invitations")
+    .update({
+      accepted_at: nowIso,
+      accepted_by: userId,
+    })
+    .eq("id", invite.id);
+
+  await recordAuditLog({
+    condominiumId: invite.condominium_id,
+    actorId: userId,
+    action: "invitation.accepted",
+    entityType: "invitation",
+    entityId: invite.id,
+    metadata: {
+      role: invite.role,
+      unit_id: invite.unit_id,
+      relationship: invite.relationship,
+      via: "invite_direct_activation",
+    },
+  });
+
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signInWithPassword({
+    email: normalizedEmail,
+    password: parsed.data.password,
+  });
+
+  redirect(`/c/${condo.slug}/dashboard`);
+}

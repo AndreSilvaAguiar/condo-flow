@@ -196,10 +196,14 @@ export const requireCondoContext = cache(async (condoSlug: string): Promise<Acti
   }
 
   const roles = matchingMemberships.map((m) => m.role);
-  const primaryRole = pickPrimaryRole(roles);
-  const isAdmin = roles.includes("sindico") || roles.includes("subsindico");
+  const primaryRole = profile.is_superadmin
+    ? "sindico"
+    : pickPrimaryRole(roles);
+  const isAdmin =
+    profile.is_superadmin || roles.includes("sindico") || roles.includes("subsindico");
   const isStaff = isAdmin || roles.includes("zelador");
-  const isWritable = condominium.status === "trial" || condominium.status === "active";
+  const isWritable =
+    profile.is_superadmin || condominium.status === "trial" || condominium.status === "active";
 
   const userUnits: Array<UnitMembershipRecord & { unit: UnitRecord }> = [];
   for (const row of unitMembershipsRes.data ?? []) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireCondoContext } from "@/modules/tenancy/context";
 import { unitResidentRoleSchema } from "@/modules/tenancy/schemas";
@@ -143,12 +144,13 @@ export async function addResidentToUnitAction(
 export async function setResponsibleResidentAction(
   condoSlug: string,
   formData: FormData
-): Promise<void> {
+): Promise<ResidentActionState> {
   const ctx = await requireCondoContext(condoSlug);
-  if (!ctx.isAdmin || !ctx.isWritable) return;
+  if (!ctx.isAdmin) return { error: "Apenas síndico, subsíndico ou superadmin pode definir responsável." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
 
   const residentId = formData.get("residentId")?.toString();
-  if (!residentId) return;
+  if (!residentId) return { error: "Morador inválido." };
 
   const supabase = await createSupabaseServerClient();
   const { data: target } = await supabase
@@ -158,7 +160,7 @@ export async function setResponsibleResidentAction(
     .eq("condominium_id", ctx.condominium.id)
     .single();
 
-  if (!target) return;
+  if (!target) return { error: "Morador não encontrado." };
 
   const { data: unit } = await supabase
     .from("units")
@@ -166,7 +168,9 @@ export async function setResponsibleResidentAction(
     .eq("id", target.unit_id)
     .single();
 
-  if (!unit || unit.occupancy_status !== "rented") return;
+  if (!unit || unit.occupancy_status !== "rented") {
+    return { error: "Apenas unidades alugadas permitem trocar o morador responsável." };
+  }
 
   await supabase
     .from("unit_residents")
@@ -202,17 +206,19 @@ export async function setResponsibleResidentAction(
 
   revalidatePath(`/c/${condoSlug}/residents`);
   revalidatePath(`/c/${condoSlug}/units`);
+  return { success: `"${target.full_name}" agora é o responsável pela unidade.` };
 }
 
 export async function removeResidentFromUnitAction(
   condoSlug: string,
   formData: FormData
-): Promise<void> {
+): Promise<ResidentActionState> {
   const ctx = await requireCondoContext(condoSlug);
-  if (!ctx.isAdmin || !ctx.isWritable) return;
+  if (!ctx.isAdmin) return { error: "Apenas síndico, subsíndico ou superadmin pode remover moradores." };
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
 
   const residentId = formData.get("residentId")?.toString();
-  if (!residentId) return;
+  if (!residentId) return { error: "Morador inválido." };
 
   const supabase = await createSupabaseServerClient();
   const { data: target } = await supabase
@@ -222,7 +228,7 @@ export async function removeResidentFromUnitAction(
     .eq("condominium_id", ctx.condominium.id)
     .single();
 
-  if (!target) return;
+  if (!target) return { error: "Morador não encontrado." };
 
   await supabase
     .from("unit_residents")
@@ -274,4 +280,129 @@ export async function removeResidentFromUnitAction(
 
   revalidatePath(`/c/${condoSlug}/residents`);
   revalidatePath(`/c/${condoSlug}/units`);
+  return { success: `Morador "${target.full_name}" removido.` };
+}
+
+const transferSindicoSchema = z.object({
+  targetUserId: z.string().uuid("Selecione um morador/membro válido para assumir como síndico."),
+});
+
+export async function transferSindicoAction(
+  condoSlug: string,
+  _prev: ResidentActionState,
+  formData: FormData
+): Promise<ResidentActionState> {
+  const ctx = await requireCondoContext(condoSlug);
+  const canTransfer = ctx.profile.is_superadmin || ctx.roles.includes("sindico");
+  if (!canTransfer) {
+    return { error: "Apenas o síndico atual ou o superadmin pode alterar o síndico do condomínio." };
+  }
+  if (!ctx.isWritable) return { error: "Condomínio suspenso: escrita bloqueada." };
+
+  const parsed = transferSindicoSchema.safeParse({
+    targetUserId: formData.get("targetUserId")?.toString() ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Selecione um usuário válido." };
+  }
+
+  const targetUserId = parsed.data.targetUserId;
+  const admin = createSupabaseAdminClient();
+
+  // Confirma que o usuário escolhido pertence a este condomínio (como morador ou membro ativo)
+  const [unitMemberRes, condoMemberRes, targetProfileRes, currentSindicosRes] = await Promise.all([
+    admin
+      .from("unit_memberships")
+      .select("id")
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("user_id", targetUserId)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle(),
+    admin
+      .from("condominium_memberships")
+      .select("id, role")
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("user_id", targetUserId)
+      .eq("status", "active"),
+    admin
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("id", targetUserId)
+      .maybeSingle(),
+    admin
+      .from("condominium_memberships")
+      .select("id, user_id")
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("role", "sindico")
+      .eq("status", "active"),
+  ]);
+
+  const isCondoMember =
+    Boolean(unitMemberRes.data) || (condoMemberRes.data ?? []).length > 0;
+  if (!isCondoMember || !targetProfileRes.data) {
+    return {
+      error: "O usuário selecionado precisa possuir uma conta ativa vinculada a este condomínio.",
+    };
+  }
+
+  const previousSindicoRows = (currentSindicosRes.data ?? []).filter(
+    (row) => row.user_id !== targetUserId
+  );
+
+  // Revoga o papel de síndico dos síndicos anteriores (preservando vínculo de morador se houver)
+  if (previousSindicoRows.length > 0) {
+    const { error: revokeErr } = await admin
+      .from("condominium_memberships")
+      .update({ status: "revoked" })
+      .in(
+        "id",
+        previousSindicoRows.map((r) => r.id)
+      )
+      .eq("condominium_id", ctx.condominium.id);
+
+    if (revokeErr) {
+      return { error: `Não foi possível atualizar o síndico anterior: ${revokeErr.message}` };
+    }
+  }
+
+  // Promove o novo síndico
+  const { error: promoteErr } = await admin.from("condominium_memberships").upsert(
+    {
+      condominium_id: ctx.condominium.id,
+      user_id: targetUserId,
+      role: "sindico",
+      status: "active",
+    },
+    { onConflict: "condominium_id,user_id,role" }
+  );
+
+  if (promoteErr) {
+    return { error: `Não foi possível definir o novo síndico: ${promoteErr.message}` };
+  }
+
+  const targetName = targetProfileRes.data.full_name || targetProfileRes.data.email || "Usuário";
+
+  await recordAuditLog({
+    condominiumId: ctx.condominium.id,
+    actorId: ctx.user.id,
+    action: "condominium.sindico_transferred",
+    entityType: "condominium",
+    entityId: ctx.condominium.id,
+    metadata: {
+      previous_sindico_ids: previousSindicoRows.map((r) => r.user_id),
+      new_sindico_id: targetUserId,
+      new_sindico_name: targetName,
+    },
+  });
+
+  revalidatePath(`/c/${condoSlug}/residents`);
+  revalidatePath(`/c/${condoSlug}/dashboard`);
+  revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath(`/work-orders`);
+  revalidatePath(`/select-context`);
+  revalidatePath(`/admin`);
+
+  return { success: `"${targetName}" agora é o Síndico deste condomínio.` };
 }

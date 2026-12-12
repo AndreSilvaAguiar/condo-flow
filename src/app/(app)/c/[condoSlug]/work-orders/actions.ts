@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "crypto";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -266,7 +267,10 @@ export async function inviteOrLinkProviderAction(
     };
   }
 
-  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host");
+  const proto = h.get("x-forwarded-proto") || (host?.startsWith("localhost") ? "http" : "https");
+  const appUrl = host ? `${proto}://${host}` : getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   const inviteLink = `${appUrl}/provider-invite/${rawToken}`;
   const whatsappMessage = [
     `Olá${provider.contact_name ? `, ${provider.contact_name}` : ""}!`,

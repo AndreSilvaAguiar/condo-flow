@@ -56,9 +56,20 @@ export function SignupForm({ nextPath }: { nextPath?: string }) {
               type="tel"
               inputMode="tel"
               autoComplete="tel"
+              maxLength={16}
               value={phone}
-              onChange={(e) => setPhone(formatPhoneMask(e.target.value))}
-              placeholder="(11) 99999-9999"
+              onChange={(e) => {
+                const masked = formatPhoneMask(e.target.value);
+                e.currentTarget.value = masked;
+                setPhone(masked);
+              }}
+              onPaste={(e) => {
+                e.preventDefault();
+                const masked = formatPhoneMask(e.clipboardData.getData("text"));
+                e.currentTarget.value = masked;
+                setPhone(masked);
+              }}
+              placeholder="(11) 9 9999-9999"
             />
           </div>
 

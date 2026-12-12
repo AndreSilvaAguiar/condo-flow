@@ -1,9 +1,18 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Building2,
   Check,
+  ChevronDown,
+  ChevronRight,
   Clock,
+  Crown,
+  Home,
   MailPlus,
   Plus,
   Search,
@@ -23,10 +32,13 @@ import {
   addResidentToUnitAction,
   removeResidentFromUnitAction,
   setResponsibleResidentAction,
+  transferSindicoAction,
   type ResidentActionState,
 } from "@/app/(app)/c/[condoSlug]/residents/actions";
 import {
   RELATIONSHIP_LABELS,
+  ROLE_LABELS,
+  type CondoRole,
   type OccupancyStatus,
   type UnitRelationship,
   type UnitResidentRole,
@@ -62,10 +74,20 @@ export interface DirectoryResidentItem {
 
 export interface ActiveAccountItem {
   id: string;
+  userId: string;
   fullName: string;
   email: string | null;
   unitLabel: string;
   relationship: UnitRelationship;
+  roles: CondoRole[];
+}
+
+export interface SindicoCandidateItem {
+  userId: string;
+  fullName: string;
+  email: string | null;
+  unitLabels: string[];
+  roles: CondoRole[];
 }
 
 export interface PendingRequestItem {
@@ -84,28 +106,44 @@ export function ResidentsWorkspace({
   joinCode,
   joinUrl,
   isWritable,
+  canTransferSindico,
   initialTab,
   units,
   residents,
   activeAccounts,
   pendingRequests,
+  currentSindicos,
+  sindicoCandidates,
 }: {
   condoSlug: string;
   joinCode: string;
   joinUrl: string;
   isWritable: boolean;
+  canTransferSindico: boolean;
   initialTab: ActiveTab;
   units: ResidentUnitOption[];
   residents: DirectoryResidentItem[];
   activeAccounts: ActiveAccountItem[];
   pendingRequests: PendingRequestItem[];
+  currentSindicos: SindicoCandidateItem[];
+  sindicoCandidates: SindicoCandidateItem[];
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<ActiveTab>(initialTab);
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("all");
+  const [expandedUnitIds, setExpandedUnitIds] = useState<Set<string>>(() => new Set());
 
   const [addResidentOpen, setAddResidentOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [transferSindicoOpen, setTransferSindicoOpen] = useState(false);
+  const [bannerState, setBannerState] = useState<ResidentActionState>({});
+  const [actionPending, startActionTransition] = useTransition();
+
+  // Estado do modal "Alterar Síndico"
+  const [targetSindicoUserId, setTargetSindicoUserId] = useState("");
+  const [transferState, setTransferState] = useState<ResidentActionState>({});
+  const [transferPending, startTransferTransition] = useTransition();
 
   // Estado do modal "+ Novo morador"
   const [selectedUnitId, setSelectedUnitId] = useState(units[0]?.id ?? "");
@@ -125,33 +163,98 @@ export function ResidentsWorkspace({
   const [inviteState, setInviteState] = useState<UnitsActionState>({});
   const [invitePending, startInviteTransition] = useTransition();
 
-  const selectedUnitObj = units.find((u) => u.id === selectedUnitId);
+  const effectiveUnitId =
+    selectedUnitId && units.some((u) => u.id === selectedUnitId)
+      ? selectedUnitId
+      : (units[0]?.id ?? "");
+  const selectedUnitObj = units.find((u) => u.id === effectiveUnitId);
 
-  const filteredResidents = useMemo(() => {
+  const groupedUnits = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return residents.filter((r) => {
-      if (unitFilter !== "all" && r.unitId !== unitFilter) return false;
-      if (!q) return true;
-      return `${r.fullName} ${r.unitLabel} ${r.email ?? ""} ${r.phone ?? ""}`
-        .toLowerCase()
-        .includes(q);
+    const residentsByUnit = new Map<string, DirectoryResidentItem[]>();
+    for (const r of residents) {
+      const list = residentsByUnit.get(r.unitId) ?? [];
+      list.push(r);
+      residentsByUnit.set(r.unitId, list);
+    }
+
+    return units
+      .filter((u) => unitFilter === "all" || u.id === unitFilter)
+      .map((u) => {
+        const allForUnit = residentsByUnit.get(u.id) ?? [];
+        if (!q) {
+          return { unit: u, residents: allForUnit, totalCount: allForUnit.length };
+        }
+        const unitMatches = u.label.toLowerCase().includes(q);
+        const matchingResidents = unitMatches
+          ? allForUnit
+          : allForUnit.filter((r) =>
+              `${r.fullName} ${r.email ?? ""} ${r.phone ?? ""} ${r.roleLabel}`
+                .toLowerCase()
+                .includes(q)
+            );
+        return {
+          unit: u,
+          residents: matchingResidents,
+          totalCount: allForUnit.length,
+          matches: unitMatches || matchingResidents.length > 0,
+        };
+      })
+      .filter((g) => !q || g.matches);
+  }, [units, residents, search, unitFilter]);
+
+  const autoExpandAll = search.trim().length > 0 || unitFilter !== "all";
+  const allExpanded =
+    groupedUnits.length > 0 &&
+    groupedUnits.every((g) => autoExpandAll || expandedUnitIds.has(g.unit.id));
+
+  function toggleUnitExpanded(unitId: string) {
+    setExpandedUnitIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(unitId)) {
+        next.delete(unitId);
+      } else {
+        next.add(unitId);
+      }
+      return next;
     });
-  }, [residents, search, unitFilter]);
+  }
+
+  function toggleAllUnits() {
+    if (allExpanded) {
+      setExpandedUnitIds(new Set());
+    } else {
+      setExpandedUnitIds(new Set(groupedUnits.map((g) => g.unit.id)));
+    }
+  }
 
   function handleAddResidentSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    formData.set("unitId", effectiveUnitId);
     formData.set("isResponsible", resResponsible ? "true" : "false");
 
     startResTransition(async () => {
-      const result = await addResidentToUnitAction(condoSlug, {}, formData);
-      setResState(result);
-      if (result.success) {
-        setResName("");
-        setResPhone("");
-        setResEmail("");
-        setResResponsible(false);
-        setAddResidentOpen(false);
+      try {
+        const result = await addResidentToUnitAction(condoSlug, {}, formData);
+        setResState(result);
+        if (result.success) {
+          setBannerState(result);
+          setExpandedUnitIds((prev) => new Set(prev).add(effectiveUnitId));
+          setResName("");
+          setResPhone("");
+          setResEmail("");
+          setResResponsible(false);
+          setAddResidentOpen(false);
+          router.refresh();
+        }
+      } catch (err) {
+        setResState({
+          error:
+            err instanceof Error
+              ? `Erro ao cadastrar morador: ${err.message}`
+              : "Não foi possível cadastrar o morador.",
+        });
       }
     });
   }
@@ -161,10 +264,102 @@ export function ResidentsWorkspace({
     const formData = new FormData(e.currentTarget);
 
     startInviteTransition(async () => {
-      const result = await createInvitationAction(condoSlug, {}, formData);
-      setInviteState(result);
-      if (result.success) {
-        setInviteEmail("");
+      try {
+        const result = await createInvitationAction(condoSlug, {}, formData);
+        setInviteState(result);
+        if (result.success) {
+          setInviteEmail("");
+        }
+      } catch (err) {
+        setInviteState({
+          error:
+            err instanceof Error
+              ? `Erro ao gerar convite: ${err.message}`
+              : "Não foi possível gerar o convite.",
+        });
+      }
+    });
+  }
+
+  function handleTransferSindico(targetUserId: string) {
+    if (!targetUserId) {
+      setTransferState({ error: "Selecione um morador/membro para assumir como síndico." });
+      return;
+    }
+    const fd = new FormData();
+    fd.set("targetUserId", targetUserId);
+
+    startTransferTransition(async () => {
+      try {
+        const result = await transferSindicoAction(condoSlug, {}, fd);
+        setTransferState(result);
+        if (result.success) {
+          setBannerState(result);
+          setTransferSindicoOpen(false);
+          router.refresh();
+        }
+      } catch (err) {
+        setTransferState({
+          error:
+            err instanceof Error
+              ? `Erro ao alterar síndico: ${err.message}`
+              : "Não foi possível alterar o síndico.",
+        });
+      }
+    });
+  }
+
+  function handleSetResponsible(residentId: string) {
+    const fd = new FormData();
+    fd.set("residentId", residentId);
+    startActionTransition(async () => {
+      try {
+        const res = await setResponsibleResidentAction(condoSlug, fd);
+        setBannerState(res);
+      } catch {
+        setBannerState({ error: "Não foi possível atualizar o responsável." });
+      }
+    });
+  }
+
+  function handleRemoveResident(residentId: string) {
+    const fd = new FormData();
+    fd.set("residentId", residentId);
+    startActionTransition(async () => {
+      try {
+        const res = await removeResidentFromUnitAction(condoSlug, fd);
+        setBannerState(res);
+      } catch {
+        setBannerState({ error: "Não foi possível remover o morador." });
+      }
+    });
+  }
+
+  function handleRevokeAccount(membershipId: string) {
+    const fd = new FormData();
+    fd.set("membershipId", membershipId);
+    startActionTransition(async () => {
+      try {
+        await revokeUnitMembershipAction(condoSlug, fd);
+        setBannerState({ success: "Vínculo de conta revogado." });
+      } catch {
+        setBannerState({ error: "Não foi possível desvincular a conta." });
+      }
+    });
+  }
+
+  function handleReviewRequest(membershipId: string, decision: "approve" | "reject") {
+    const fd = new FormData();
+    fd.set("membershipId", membershipId);
+    fd.set("decision", decision);
+    startActionTransition(async () => {
+      try {
+        await reviewUnitRequestAction(condoSlug, fd);
+        setBannerState({
+          success: decision === "approve" ? "Solicitação aprovada." : "Solicitação recusada.",
+        });
+      } catch {
+        setBannerState({ error: "Não foi possível processar a solicitação." });
       }
     });
   }
@@ -195,9 +390,15 @@ export function ResidentsWorkspace({
             size="sm"
             onClick={() => {
               setResState({});
+              if (units[0]) setSelectedUnitId(units[0].id);
               setAddResidentOpen(true);
             }}
             disabled={!isWritable || units.length === 0}
+            title={
+              units.length === 0
+                ? "Cadastre ao menos 1 unidade em Unidades antes de adicionar moradores"
+                : undefined
+            }
           >
             <Plus className="h-4 w-4" />
             Novo morador
@@ -217,6 +418,94 @@ export function ResidentsWorkspace({
           </Button>
         </div>
       </div>
+
+      {/* Feedback global de ações */}
+      {bannerState.error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+          {bannerState.error}
+        </div>
+      )}
+      {bannerState.success && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          {bannerState.success}
+        </div>
+      )}
+
+      {/* Aviso quando ainda não existem unidades cadastradas */}
+      {units.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              Cadastre ao menos <strong>1 unidade</strong> antes de adicionar moradores ou vincular
+              contas a apartamentos.
+            </span>
+          </div>
+          <Link href={`/c/${condoSlug}/units`} prefetch={false}>
+            <Button size="sm" variant="outline">
+              <Building2 className="h-4 w-4" />
+              Ir para Unidades
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      {/* Card: Síndico Atual & Troca de Síndico */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Crown className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Síndico Atual do Condomínio
+              </p>
+              {currentSindicos.length > 0 ? (
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  {currentSindicos.map((s) => (
+                    <span key={s.userId} className="text-sm font-semibold text-slate-900">
+                      {s.fullName}
+                      {s.email ? (
+                        <span className="ml-1 font-normal text-xs text-slate-500">
+                          ({s.email})
+                        </span>
+                      ) : null}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Nenhum síndico vinculado ainda — use <strong>Convidar para o app</strong> ou{" "}
+                  <strong>Alterar Síndico</strong>.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {canTransferSindico && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!isWritable || sindicoCandidates.length === 0}
+              onClick={() => {
+                setTransferState({});
+                const firstNonSindico = sindicoCandidates.find(
+                  (c) => !c.roles.includes("sindico")
+                );
+                setTargetSindicoUserId(
+                  firstNonSindico?.userId ?? sindicoCandidates[0]?.userId ?? ""
+                );
+                setTransferSindicoOpen(true);
+              }}
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              Alterar Síndico
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Navegação por Abas */}
       <div className="flex flex-wrap gap-1 border-b border-slate-200">
@@ -296,103 +585,188 @@ export function ResidentsWorkspace({
                   </option>
                 ))}
               </Select>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardContent className="p-0">
-              {filteredResidents.length === 0 ? (
-                <div className="px-6 py-12 text-center text-sm text-slate-500">
-                  Nenhum morador encontrado. Clique em <strong>Novo morador</strong> para cadastrar.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3">Morador</th>
-                        <th className="px-4 py-3">Unidade</th>
-                        <th className="px-4 py-3">Vínculo</th>
-                        <th className="px-4 py-3">Contato</th>
-                        <th className="px-5 py-3 text-right">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredResidents.map((item) => (
-                        <tr key={item.key} className="hover:bg-slate-50/60">
-                          <td className="px-5 py-3.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-slate-900">{item.fullName}</span>
-                              {item.isResponsible && (
-                                <Badge variant={item.isOwnerResponsible ? "default" : "warning"}>
-                                  Responsável
-                                </Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 font-medium text-slate-800">
-                            {item.unitLabel}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <Badge variant="secondary">{item.roleLabel}</Badge>
-                          </td>
-                          <td className="px-4 py-3.5 text-xs text-slate-600">
-                            {[item.phone, item.email].filter(Boolean).join(" • ") || "—"}
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            {item.residentId ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                {item.occupancyStatus === "rented" && !item.isResponsible && (
-                                  <form
-                                    action={setResponsibleResidentAction.bind(null, condoSlug)}
-                                  >
-                                    <input
-                                      type="hidden"
-                                      name="residentId"
-                                      value={item.residentId}
-                                    />
-                                    <Button
-                                      type="submit"
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={!isWritable}
-                                    >
-                                      Tornar responsável
-                                    </Button>
-                                  </form>
-                                )}
-                                <form action={removeResidentFromUnitAction.bind(null, condoSlug)}>
-                                  <input
-                                    type="hidden"
-                                    name="residentId"
-                                    value={item.residentId}
-                                  />
-                                  <Button
-                                    type="submit"
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                    disabled={!isWritable}
-                                    title="Remover morador"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </form>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-slate-400">
-                                Editar na aba Unidades
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              {groupedUnits.length > 0 && !autoExpandAll && (
+                <Button type="button" variant="outline" size="sm" onClick={toggleAllUnits}>
+                  {allExpanded ? "Recolher todos" : "Expandir todos"}
+                </Button>
               )}
             </CardContent>
           </Card>
+
+          {groupedUnits.length === 0 ? (
+            <Card>
+              <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+                {units.length === 0
+                  ? "Nenhuma unidade cadastrada ainda. Cadastre as unidades para gerenciar os moradores."
+                  : "Nenhum apartamento ou morador encontrado com os filtros atuais."}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2.5">
+              {groupedUnits.map(({ unit, residents: unitResidents }) => {
+                const isExpanded = autoExpandAll || expandedUnitIds.has(unit.id);
+                const responsible = unitResidents.find((r) => r.isResponsible) ?? null;
+                const occupancyLabel =
+                  unit.occupancyStatus === "owner_occupied"
+                    ? "Proprietário reside"
+                    : unit.occupancyStatus === "rented"
+                      ? "Alugado"
+                      : "Vago";
+
+                return (
+                  <Card key={unit.id} className="overflow-hidden">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleUnitExpanded(unit.id)}
+                      className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50/80"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                              <Home className="h-3.5 w-3.5 text-slate-400" />
+                              Apartamento {unit.label}
+                            </span>
+                            <Badge variant="secondary">{occupancyLabel}</Badge>
+                            <Badge variant={unitResidents.length > 0 ? "default" : "secondary"}>
+                              {unitResidents.length}{" "}
+                              {unitResidents.length === 1 ? "morador" : "moradores"}
+                            </Badge>
+                          </div>
+                          {responsible && (
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              Responsável:{" "}
+                              <strong className="font-medium text-slate-700">
+                                {responsible.fullName}
+                              </strong>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <span className="text-xs font-medium text-teal-700">
+                        {isExpanded ? "Ocultar moradores" : "Ver moradores"}
+                      </span>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="border-t border-slate-200 bg-slate-50/40">
+                        {unitResidents.length === 0 ? (
+                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-slate-500">
+                            <span>Nenhum morador cadastrado neste apartamento ainda.</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={!isWritable}
+                              onClick={() => {
+                                setResState({});
+                                setSelectedUnitId(unit.id);
+                                setAddResidentOpen(true);
+                              }}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Adicionar morador
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="divide-y divide-slate-100 bg-white">
+                              {unitResidents.map((item) => (
+                                <div
+                                  key={item.key}
+                                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50/60"
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-semibold text-slate-900">
+                                        {item.fullName}
+                                      </span>
+                                      <Badge variant="secondary">{item.roleLabel}</Badge>
+                                      {item.isResponsible && (
+                                        <Badge
+                                          variant={item.isOwnerResponsible ? "default" : "warning"}
+                                        >
+                                          Responsável
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-slate-500">
+                                      {[item.phone, item.email].filter(Boolean).join(" • ") ||
+                                        "Sem contato informado"}
+                                    </p>
+                                  </div>
+
+                                  <div>
+                                    {item.residentId ? (
+                                      <div className="inline-flex items-center gap-1.5">
+                                        {item.occupancyStatus === "rented" && !item.isResponsible && (
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={!isWritable || actionPending}
+                                            onClick={() => handleSetResponsible(item.residentId!)}
+                                          >
+                                            Tornar responsável
+                                          </Button>
+                                        )}
+                                        <Button
+                                          type="button"
+                                          size="icon"
+                                          variant="ghost"
+                                          className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                          disabled={!isWritable || actionPending}
+                                          title="Remover morador"
+                                          onClick={() => handleRemoveResident(item.residentId!)}
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">
+                                        Editar na aba Unidades
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-5 py-2.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={!isWritable}
+                                onClick={() => {
+                                  setResState({});
+                                  setSelectedUnitId(unit.id);
+                                  setAddResidentOpen(true);
+                                }}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Adicionar morador neste apartamento
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -426,24 +800,45 @@ export function ResidentsWorkspace({
                         </td>
                         <td className="px-4 py-3.5 font-medium text-slate-800">{acc.unitLabel}</td>
                         <td className="px-4 py-3.5">
-                          <Badge variant="secondary">
-                            {RELATIONSHIP_LABELS[acc.relationship]}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="secondary">
+                              {RELATIONSHIP_LABELS[acc.relationship]}
+                            </Badge>
+                            {acc.roles
+                              .filter((r) => r !== "morador")
+                              .map((r) => (
+                                <Badge key={r} variant={r === "sindico" ? "success" : "default"}>
+                                  {ROLE_LABELS[r]}
+                                </Badge>
+                              ))}
+                          </div>
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <form action={revokeUnitMembershipAction.bind(null, condoSlug)}>
-                            <input type="hidden" name="membershipId" value={acc.id} />
+                          <div className="inline-flex items-center gap-1.5">
+                            {canTransferSindico && !acc.roles.includes("sindico") && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={!isWritable || transferPending}
+                                onClick={() => handleTransferSindico(acc.userId)}
+                              >
+                                <Crown className="h-3.5 w-3.5 text-teal-700" />
+                                Tornar Síndico
+                              </Button>
+                            )}
                             <Button
-                              type="submit"
+                              type="button"
                               size="sm"
                               variant="ghost"
                               className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                              disabled={!isWritable}
+                              disabled={!isWritable || actionPending}
+                              onClick={() => handleRevokeAccount(acc.id)}
                             >
                               <UserMinus className="h-3.5 w-3.5" />
                               Desvincular
                             </Button>
-                          </form>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -479,22 +874,25 @@ export function ResidentsWorkspace({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <form action={reviewUnitRequestAction.bind(null, condoSlug)}>
-                        <input type="hidden" name="membershipId" value={req.id} />
-                        <input type="hidden" name="decision" value="approve" />
-                        <Button type="submit" size="sm" disabled={!isWritable}>
-                          <Check className="h-3.5 w-3.5" />
-                          Aprovar
-                        </Button>
-                      </form>
-                      <form action={reviewUnitRequestAction.bind(null, condoSlug)}>
-                        <input type="hidden" name="membershipId" value={req.id} />
-                        <input type="hidden" name="decision" value="reject" />
-                        <Button type="submit" size="sm" variant="outline" disabled={!isWritable}>
-                          <X className="h-3.5 w-3.5" />
-                          Recusar
-                        </Button>
-                      </form>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!isWritable || actionPending}
+                        onClick={() => handleReviewRequest(req.id, "approve")}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Aprovar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!isWritable || actionPending}
+                        onClick={() => handleReviewRequest(req.id, "reject")}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Recusar
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -524,7 +922,7 @@ export function ResidentsWorkspace({
             <Select
               id="add-res-unit"
               name="unitId"
-              value={selectedUnitId}
+              value={effectiveUnitId}
               onChange={(e) => {
                 const nextId = e.target.value;
                 setSelectedUnitId(nextId);
@@ -742,6 +1140,62 @@ export function ResidentsWorkspace({
             <Button type="submit" disabled={!isWritable || invitePending}>
               <MailPlus className="h-4 w-4" />
               {invitePending ? "Gerando..." : "Gerar link de convite"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Alterar Síndico */}
+      <Modal
+        open={transferSindicoOpen}
+        onClose={() => setTransferSindicoOpen(false)}
+        title="Alterar Síndico do Condomínio"
+        description="Escolha outro morador ou membro com conta ativa neste condomínio. O síndico anterior mantém seu vínculo de morador, se houver."
+        size="md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleTransferSindico(targetSindicoUserId);
+          }}
+          className="space-y-4"
+        >
+          {transferState.error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              {transferState.error}
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="transfer-sindico-select">Novo Síndico *</Label>
+            <Select
+              id="transfer-sindico-select"
+              value={targetSindicoUserId}
+              onChange={(e) => setTargetSindicoUserId(e.target.value)}
+              required
+            >
+              <option value="">Selecione um morador/membro...</option>
+              {sindicoCandidates.map((c) => (
+                <option key={c.userId} value={c.userId}>
+                  {c.fullName}
+                  {c.unitLabels.length > 0 ? ` — ${c.unitLabels.join(", ")}` : ""}
+                  {c.roles.includes("sindico") ? " (Síndico atual)" : ""}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTransferSindicoOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!isWritable || transferPending || !targetSindicoUserId}>
+              <Crown className="h-4 w-4" />
+              {transferPending ? "Transferindo..." : "Confirmar novo Síndico"}
             </Button>
           </div>
         </form>

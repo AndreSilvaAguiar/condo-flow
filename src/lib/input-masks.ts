@@ -9,9 +9,9 @@ export function digitsOnly(raw: string): string {
 
 /**
  * Brazilian phone / WhatsApp mask:
- * - Up to 10 digits: `(11) 3333-4444`
- * - 11 digits: `(11) 99999-8888`
- * - Strips leading country code `55` when pasting 12–13 digit numbers (e.g. `+55 11 99999-8888`).
+ * - Landlines (10 digits, 3rd digit !== 9): `(11) 3333-4444`
+ * - Mobile (11 digits / 3rd digit === 9): `(11) 9 9999-8888`
+ * - Strips leading country code `55` when pasting 12–13 digit numbers (e.g. `+55 11 9 9999-8888`).
  * - Safe for progressive typing and Backspace deletion down to `""`.
  */
 export function formatPhoneMask(raw: string): string {
@@ -30,11 +30,20 @@ export function formatPhoneMask(raw: string): string {
 
   if (digits.length === 0) return "";
   if (digits.length <= 2) return `(${digits}`;
-  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  if (digits.length <= 10) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  if (digits.length === 3) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+
+  const isMobile = digits[2] === "9" || digits.length === 11;
+  if (isMobile) {
+    if (digits.length <= 7) {
+      return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3)}`;
+    }
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3, 7)}-${digits.slice(7)}`;
   }
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+
+  if (digits.length <= 6) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
 }
 
 /**

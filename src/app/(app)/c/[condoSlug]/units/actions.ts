@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireCondoContext } from "@/modules/tenancy/context";
@@ -464,8 +465,12 @@ export async function createInvitationAction(
     },
   });
 
-  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host");
+  const proto = h.get("x-forwarded-proto") || (host?.startsWith("localhost") ? "http" : "https");
+  const appUrl = host ? `${proto}://${host}` : getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   revalidatePath(`/c/${condoSlug}/units`);
+  revalidatePath(`/c/${condoSlug}/residents`);
 
   return {
     success: `Convite gerado para ${parsed.data.email}. Compartilhe o link abaixo:`,

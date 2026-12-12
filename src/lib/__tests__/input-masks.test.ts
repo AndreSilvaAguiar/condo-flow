@@ -33,20 +33,20 @@ describe("digitsOnly", () => {
 });
 
 describe("formatPhoneMask", () => {
-  it("handles progressive typing from 0 to 11 digits", () => {
+  it("handles progressive typing from 0 to 11 digits in (DD) 9 XXXX-XXXX format", () => {
     const expectedSteps: Array<[string, string]> = [
       ["", ""],
       ["1", "(1"],
       ["11", "(11"],
       ["119", "(11) 9"],
-      ["1198", "(11) 98"],
-      ["11987", "(11) 987"],
-      ["119876", "(11) 9876"],
-      ["1198765", "(11) 9876-5"],
-      ["11987654", "(11) 9876-54"],
-      ["119876543", "(11) 9876-543"],
-      ["1198765432", "(11) 9876-5432"],
-      ["11987654321", "(11) 98765-4321"],
+      ["1198", "(11) 9 8"],
+      ["11987", "(11) 9 87"],
+      ["119876", "(11) 9 876"],
+      ["1198765", "(11) 9 8765"],
+      ["11987654", "(11) 9 8765-4"],
+      ["119876543", "(11) 9 8765-43"],
+      ["1198765432", "(11) 9 8765-432"],
+      ["11987654321", "(11) 9 8765-4321"],
     ];
 
     for (const [input, expected] of expectedSteps) {
@@ -58,35 +58,36 @@ describe("formatPhoneMask", () => {
     for (const ch of "11987654321") {
       live = formatPhoneMask(live + ch);
     }
-    expect(live).toBe("(11) 98765-4321");
+    expect(live).toBe("(11) 9 8765-4321");
   });
 
   it("formats 10-digit landlines and 11-digit mobile numbers", () => {
     expect(formatPhoneMask("1133334444")).toBe("(11) 3333-4444");
-    expect(formatPhoneMask("11999998888")).toBe("(11) 99999-8888");
+    expect(formatPhoneMask("11999998888")).toBe("(11) 9 9999-8888");
   });
 
   it("strips leading Brazil country code +55 / 55 when pasting 12-13 digit numbers", () => {
-    expect(formatPhoneMask("+55 11 98765-4321")).toBe("(11) 98765-4321");
+    expect(formatPhoneMask("+55 11 98765-4321")).toBe("(11) 9 8765-4321");
     expect(formatPhoneMask("+55 (11) 3333-4444")).toBe("(11) 3333-4444");
-    expect(formatPhoneMask("5511987654321")).toBe("(11) 98765-4321");
+    expect(formatPhoneMask("5511987654321")).toBe("(11) 9 8765-4321");
     expect(formatPhoneMask("551133334444")).toBe("(11) 3333-4444");
-    expect(formatPhoneMask("+55 55 98765-4321")).toBe("(55) 98765-4321");
+    expect(formatPhoneMask("+55 55 98765-4321")).toBe("(55) 9 8765-4321");
   });
 
   it("does not drop DDD 55 when typing an extra digit into an already-masked phone", () => {
-    expect(formatPhoneMask("(55) 98765-43210")).toBe("(55) 98765-4321");
+    expect(formatPhoneMask("(55) 9 8765-43210")).toBe("(55) 9 8765-4321");
   });
 
   it("truncates excess digits and ignores non-numeric input", () => {
-    expect(formatPhoneMask("119876543219999")).toBe("(11) 98765-4321");
+    expect(formatPhoneMask("119876543219999")).toBe("(11) 9 8765-4321");
     expect(formatPhoneMask("abc() -")).toBe("");
   });
 
   it("supports clean Backspace deletion down to empty string without getting stuck", () => {
-    const steps = simulateBackspaceToEmpty("(11) 98765-4321", formatPhoneMask);
-    expect(steps).toContain("(11) 9876-5432");
-    expect(steps).toContain("(11) 9876");
+    const steps = simulateBackspaceToEmpty("(11) 9 8765-4321", formatPhoneMask);
+    expect(steps).toContain("(11) 9 8765-432");
+    expect(steps).toContain("(11) 9 8765");
+    expect(steps).toContain("(11) 9");
     expect(steps).toContain("(11");
     expect(steps).toContain("(1");
     expect(steps[steps.length - 1]).toBe("");

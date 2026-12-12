@@ -7,9 +7,11 @@ import {
   type DirectoryResidentItem,
   type PendingRequestItem,
   type ResidentUnitOption,
+  type SindicoCandidateItem,
 } from "@/app/(app)/c/[condoSlug]/residents/residents-workspace";
 import {
   UNIT_RESIDENT_ROLE_LABELS,
+  type CondoRole,
   type OccupancyStatus,
   type UnitRelationship,
   type UnitResidentRole,
@@ -31,7 +33,7 @@ export default async function ResidentsPage({
 
   const supabase = await createSupabaseServerClient();
 
-  const [unitsRes, unitResidentsRes, membershipsRes] = await Promise.all([
+  const [unitsRes, unitResidentsRes, membershipsRes, condoMembershipsRes] = await Promise.all([
     supabase
       .from("units")
       .select(
@@ -59,6 +61,7 @@ export default async function ResidentsPage({
       .select(
         `
         id,
+        user_id,
         unit_id,
         relationship,
         status,
@@ -70,6 +73,19 @@ export default async function ResidentsPage({
       .eq("condominium_id", ctx.condominium.id)
       .in("status", ["pending", "active"])
       .order("created_at", { ascending: false }),
+    supabase
+      .from("condominium_memberships")
+      .select(
+        `
+        id,
+        user_id,
+        role,
+        status,
+        profile:profiles!condominium_memberships_user_id_fkey(id, full_name, email)
+      `
+      )
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("status", "active"),
   ]);
 
   const unitMap = new Map<
@@ -143,6 +159,30 @@ export default async function ResidentsPage({
     });
   }
 
+  const rolesByUser = new Map<string, CondoRole[]>();
+  const candidateMap = new Map<string, SindicoCandidateItem>();
+
+  for (const cm of condoMembershipsRes.data ?? []) {
+    const uid = cm.user_id as string;
+    const role = cm.role as CondoRole;
+    const prof = Array.isArray(cm.profile) ? cm.profile[0] : cm.profile;
+    const list = rolesByUser.get(uid) ?? [];
+    if (!list.includes(role)) list.push(role);
+    rolesByUser.set(uid, list);
+
+    if (!candidateMap.has(uid)) {
+      candidateMap.set(uid, {
+        userId: uid,
+        fullName: prof?.full_name || prof?.email || "Usuário",
+        email: prof?.email ?? null,
+        unitLabels: [],
+        roles: list,
+      });
+    } else {
+      candidateMap.get(uid)!.roles = list;
+    }
+  }
+
   const activeAccounts: ActiveAccountItem[] = [];
   const pendingRequests: PendingRequestItem[] = [];
 
@@ -158,13 +198,32 @@ export default async function ResidentsPage({
       : "—";
 
     if (m.status === "active") {
+      const uid = m.user_id as string;
+      const userRoles = rolesByUser.get(uid) ?? [];
       activeAccounts.push({
         id: m.id as string,
+        userId: uid,
         fullName: prof?.full_name || "Sem nome",
         email: prof?.email ?? null,
         unitLabel,
         relationship: m.relationship as UnitRelationship,
+        roles: userRoles,
       });
+
+      const existing = candidateMap.get(uid);
+      if (existing) {
+        if (unitLabel !== "—" && !existing.unitLabels.includes(unitLabel)) {
+          existing.unitLabels.push(unitLabel);
+        }
+      } else {
+        candidateMap.set(uid, {
+          userId: uid,
+          fullName: prof?.full_name || prof?.email || "Morador",
+          email: prof?.email ?? null,
+          unitLabels: unitLabel !== "—" ? [unitLabel] : [],
+          roles: userRoles,
+        });
+      }
     } else if (m.status === "pending") {
       pendingRequests.push({
         id: m.id as string,
@@ -177,6 +236,12 @@ export default async function ResidentsPage({
     }
   }
 
+  const sindicoCandidates = Array.from(candidateMap.values()).sort((a, b) =>
+    a.fullName.localeCompare(b.fullName, "pt-BR")
+  );
+  const currentSindicos = sindicoCandidates.filter((c) => c.roles.includes("sindico"));
+  const canTransferSindico = ctx.profile.is_superadmin || ctx.roles.includes("sindico");
+
   const initialTab =
     sp.tab === "pending" ? "pending" : sp.tab === "accounts" ? "accounts" : "residents";
   const joinUrl = `${(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/join?code=${ctx.condominium.join_code}`;
@@ -187,11 +252,14 @@ export default async function ResidentsPage({
       joinCode={ctx.condominium.join_code}
       joinUrl={joinUrl}
       isWritable={ctx.isWritable}
+      canTransferSindico={canTransferSindico}
       initialTab={initialTab}
       units={unitOptions}
       residents={directoryResidents}
       activeAccounts={activeAccounts}
       pendingRequests={pendingRequests}
+      currentSindicos={currentSindicos}
+      sindicoCandidates={sindicoCandidates}
     />
   );
 }

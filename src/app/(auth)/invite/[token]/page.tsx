@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { hashInviteToken, isInvitationExpired } from "@/modules/tenancy/invitations";
 import { acceptInvitationAction } from "@/app/(auth)/actions";
+import { ActivateInviteForm } from "@/app/(auth)/invite/[token]/activate-invite-form";
 import { RELATIONSHIP_LABELS, ROLE_LABELS, type CondoRole, type UnitRelationship } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -133,16 +134,7 @@ export default async function AcceptInvitePage({
                   </Button>
                 </form>
               ) : (
-                <div className="space-y-2.5">
-                  <Link href={`/signup?next=${encodeURIComponent(`/invite/${token}`)}`}>
-                    <Button className="w-full">Criar conta e aceitar convite</Button>
-                  </Link>
-                  <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
-                    <Button variant="outline" className="w-full">
-                      Já tenho conta — Entrar
-                    </Button>
-                  </Link>
-                </div>
+                <ActivateInviteForm token={token} invitedEmail={invite.email} />
               )}
             </>
           )}
