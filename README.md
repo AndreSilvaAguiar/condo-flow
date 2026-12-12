@@ -35,6 +35,7 @@ Plataforma Web responsiva (**PWA instalável**) em **Next.js (App Router, TypeSc
    8. `supabase/migrations/202612050008_work_orders.sql`
    9. `supabase/migrations/202612050009_work_orders_quotes_and_provider_access.sql`
    10. `supabase/migrations/202612080010_performance_indexes_and_rls.sql`
+   11. `supabase/migrations/202612120011_provider_portal_auth_and_rls.sql`
 
 4. **Promova seu primeiro usuário a Superadmin** (após criar sua conta em `/signup`):
    ```sql

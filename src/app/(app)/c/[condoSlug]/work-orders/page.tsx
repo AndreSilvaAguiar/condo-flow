@@ -128,7 +128,9 @@ export default async function WorkOrdersPage({
       .limit(100),
     supabase
       .from("service_providers")
-      .select("id, company_name, contact_name, specialty, phone, email, document_number, notes, active")
+      .select(
+        "id, user_id, company_name, contact_name, specialty, phone, email, document_number, notes, active"
+      )
       .eq("condominium_id", ctx.condominium.id)
       .order("company_name", { ascending: true }),
     supabase
@@ -155,7 +157,7 @@ export default async function WorkOrdersPage({
       ? await supabase
           .from("work_order_quotes")
           .select(
-            "id, work_order_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at"
+            "id, work_order_id, provider_id, supplier_name, amount_cents, file_path, file_name, file_size, is_selected, notes, created_at"
           )
           .eq("condominium_id", ctx.condominium.id)
           .in("work_order_id", woIds)
@@ -185,6 +187,7 @@ export default async function WorkOrdersPage({
     documentNumber: (p.document_number as string | null) ?? null,
     notes: (p.notes as string | null) ?? null,
     active: Boolean(p.active),
+    hasPortalAccount: Boolean(p.user_id),
   }));
 
   const quotesByWo = new Map<string, WorkOrderQuoteItem[]>();
@@ -201,6 +204,7 @@ export default async function WorkOrdersPage({
       isSelected: Boolean(q.is_selected),
       notes: (q.notes as string | null) ?? null,
       createdAt: q.created_at as string,
+      providerId: (q.provider_id as string | null) ?? null,
     });
     quotesByWo.set(woId, list);
   }

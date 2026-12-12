@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rls": "node tests/rls/verify-rls.mjs"
+    "test:rls": "node tests/rls/verify-rls.mjs",
+    "db:reset-test-data": "node scripts/reset-test-data.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

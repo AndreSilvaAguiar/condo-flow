@@ -280,6 +280,229 @@ async function run() {
           .eq("id", quoteCreated.id);
         assert.equal(sindicoQuotes.length, 1, "Síndico deve ler orçamentos do seu condomínio");
       }
+
+      // 3e. Portal do Prestador (migration 0011): isolamento estrito de OS, orçamentos e condomínios
+      console.log("3e. Validando RLS do Portal do Prestador (migration 0011)...");
+      const { error: provInvProbeErr } = await admin
+        .from("provider_invitations")
+        .select("id")
+        .limit(1);
+
+      if (
+        provInvProbeErr &&
+        (provInvProbeErr.code === "42P01" || provInvProbeErr.code === "PGRST205")
+      ) {
+        console.log(
+          "   (Aviso: tabela provider_invitations ainda não aplicada — rode migration 0011)"
+        );
+      } else {
+        assert.ifError(provInvProbeErr);
+
+        const [uProvHid1, uProvHid2, uProvEle1] = await Promise.all([
+          createTestUser(`rls-prov-hid1-${runId}@test.local`, pw, "Prestador Hid 1"),
+          createTestUser(`rls-prov-hid2-${runId}@test.local`, pw, "Prestador Hid 2"),
+          createTestUser(`rls-prov-ele1-${runId}@test.local`, pw, "Prestador Ele 1"),
+        ]);
+        createdUserIds.push(uProvHid1.id, uProvHid2.id, uProvEle1.id);
+
+        const { data: spRows, error: spInsertErr } = await admin
+          .from("service_providers")
+          .insert([
+            {
+              condominium_id: condoA.id,
+              user_id: uProvHid1.id,
+              company_name: "Hidráulica Alfa",
+              specialty: "hidraulica",
+              email: uProvHid1.email,
+              active: true,
+            },
+            {
+              condominium_id: condoA.id,
+              user_id: uProvHid2.id,
+              company_name: "Hidráulica Beta",
+              specialty: "hidraulica",
+              email: uProvHid2.email,
+              active: true,
+            },
+            {
+              condominium_id: condoA.id,
+              user_id: uProvEle1.id,
+              company_name: "Elétrica Gama",
+              specialty: "eletrica",
+              email: uProvEle1.email,
+              active: true,
+            },
+          ])
+          .select("id, user_id");
+        assert.ifError(spInsertErr);
+
+        const spHid1 = spRows.find((r) => r.user_id === uProvHid1.id);
+        const spHid2 = spRows.find((r) => r.user_id === uProvHid2.id);
+        const spEle1 = spRows.find((r) => r.user_id === uProvEle1.id);
+
+        const [cProvHid1, cProvHid2, cProvEle1] = await Promise.all([
+          signInAs(uProvHid1.email, pw),
+          signInAs(uProvHid2.email, pw),
+          signInAs(uProvEle1.email, pw),
+        ]);
+
+        // Isolamento de condomínios e cadastro próprio
+        const { data: provCondos } = await cProvHid1.from("condominiums").select("id");
+        assert.equal(provCondos.length, 1, "Prestador deve ver apenas o condomínio vinculado");
+        assert.equal(provCondos[0].id, condoA.id);
+
+        const { data: provSelfRows } = await cProvHid1.from("service_providers").select("id");
+        assert.equal(provSelfRows.length, 1, "Prestador deve ver apenas seu próprio cadastro");
+        assert.equal(provSelfRows[0].id, spHid1.id);
+
+        // Prestador nunca vê boletos ou ocorrências internas do condomínio
+        const { data: provBills } = await cProvHid1.from("bills").select("id");
+        assert.equal(provBills.length, 0, "Prestador não pode ver boletos");
+
+        // Visibilidade de OS aberta por especialidade
+        const { data: hid1Wos } = await cProvHid1
+          .from("work_orders")
+          .select("id")
+          .eq("id", woCreated.id);
+        assert.equal(hid1Wos.length, 1, "Prestador da mesma especialidade vê OS aberta");
+
+        const { data: ele1Wos } = await cProvEle1
+          .from("work_orders")
+          .select("id")
+          .eq("id", woCreated.id);
+        assert.equal(ele1Wos.length, 0, "Prestador de outra especialidade não vê OS aberta");
+
+        // Prestador não pode enviar orçamento já marcado como vencedor
+        const { error: selfSelectQuoteErr } = await cProvHid1.from("work_order_quotes").insert({
+          condominium_id: condoA.id,
+          work_order_id: woCreated.id,
+          provider_id: spHid1.id,
+          supplier_name: "Hidráulica Alfa",
+          amount_cents: 75000,
+          file_path: `${condoA.id}/quotes/alfa-invalid.pdf`,
+          file_name: "alfa-invalid.pdf",
+          file_size: 1024,
+          is_selected: true,
+          uploaded_by: uProvHid1.id,
+        });
+        assert.ok(selfSelectQuoteErr, "Prestador não pode auto-selecionar o próprio orçamento");
+
+        // Prestador de outra especialidade não pode enviar orçamento
+        const { error: wrongSpecQuoteErr } = await cProvEle1.from("work_order_quotes").insert({
+          condominium_id: condoA.id,
+          work_order_id: woCreated.id,
+          provider_id: spEle1.id,
+          supplier_name: "Elétrica Gama",
+          amount_cents: 90000,
+          file_path: `${condoA.id}/quotes/gama.pdf`,
+          file_name: "gama.pdf",
+          file_size: 1024,
+          is_selected: false,
+          uploaded_by: uProvEle1.id,
+        });
+        assert.ok(wrongSpecQuoteErr, "Prestador de outra especialidade não pode orçar OS");
+
+        // Dois concorrentes enviam orçamentos válidos e NÃO enxergam um ao outro
+        const { data: qHid1, error: qHid1Err } = await cProvHid1
+          .from("work_order_quotes")
+          .insert({
+            condominium_id: condoA.id,
+            work_order_id: woCreated.id,
+            provider_id: spHid1.id,
+            supplier_name: "Hidráulica Alfa",
+            amount_cents: 75000,
+            file_path: `${condoA.id}/quotes/alfa.pdf`,
+            file_name: "alfa.pdf",
+            file_size: 1024,
+            is_selected: false,
+            uploaded_by: uProvHid1.id,
+          })
+          .select("id")
+          .single();
+        assert.ifError(qHid1Err);
+
+        const { data: qHid2, error: qHid2Err } = await cProvHid2
+          .from("work_order_quotes")
+          .insert({
+            condominium_id: condoA.id,
+            work_order_id: woCreated.id,
+            provider_id: spHid2.id,
+            supplier_name: "Hidráulica Beta",
+            amount_cents: 79000,
+            file_path: `${condoA.id}/quotes/beta.pdf`,
+            file_name: "beta.pdf",
+            file_size: 1024,
+            is_selected: false,
+            uploaded_by: uProvHid2.id,
+          })
+          .select("id")
+          .single();
+        assert.ifError(qHid2Err);
+
+        const { data: hid1VisibleQuotes } = await cProvHid1
+          .from("work_order_quotes")
+          .select("id");
+        assert.equal(
+          hid1VisibleQuotes.length,
+          1,
+          "Prestador 1 deve ver exclusivamente seu próprio orçamento (nunca de concorrentes)"
+        );
+        assert.equal(hid1VisibleQuotes[0].id, qHid1.id);
+
+        const { data: hid2VisibleQuotes } = await cProvHid2
+          .from("work_order_quotes")
+          .select("id");
+        assert.equal(
+          hid2VisibleQuotes.length,
+          1,
+          "Prestador 2 deve ver exclusivamente seu próprio orçamento"
+        );
+        assert.equal(hid2VisibleQuotes[0].id, qHid2.id);
+
+        // Timeline e execução: somente prestador atribuído pode registrar atualização e concluir
+        const { error: unassignedUpdateErr } = await cProvHid1
+          .from("work_order_updates")
+          .insert({
+            condominium_id: condoA.id,
+            work_order_id: woCreated.id,
+            author_id: uProvHid1.id,
+            note: "Tentativa sem atribuição",
+          });
+        assert.ok(unassignedUpdateErr, "Prestador não atribuído não pode postar em work_order_updates");
+
+        await admin
+          .from("work_orders")
+          .update({ assigned_provider_id: spHid1.id, status: "in_progress" })
+          .eq("id", woCreated.id);
+
+        const { error: assignedUpdateErr } = await cProvHid1
+          .from("work_order_updates")
+          .insert({
+            condominium_id: condoA.id,
+            work_order_id: woCreated.id,
+            author_id: uProvHid1.id,
+            previous_status: "in_progress",
+            new_status: "completed",
+            note: "Serviço executado e concluído pelo prestador atribuído.",
+          });
+        assert.ifError(assignedUpdateErr);
+
+        const { error: competitorUpdateErr } = await cProvHid2
+          .from("work_order_updates")
+          .insert({
+            condominium_id: condoA.id,
+            work_order_id: woCreated.id,
+            author_id: uProvHid2.id,
+            note: "Concorrente tentando postar atualização",
+          });
+        assert.ok(competitorUpdateErr, "Concorrente não atribuído não pode postar atualização");
+
+        const { error: finalizeErr } = await cProvHid1
+          .from("work_orders")
+          .update({ status: "completed", provider_completion_notes: "Bomba revisada com sucesso." })
+          .eq("id", woCreated.id);
+        assert.ifError(finalizeErr);
+      }
     }
 
     console.log("3c. Validando RLS de Ocorrências, Notas Internas e Mural Público (Entregável 3)...");

@@ -28,12 +28,15 @@ import {
   canTransitionWorkOrder,
   generateWorkOrderCode,
   MAX_BRL_CENTS,
+  normalizeBrazilianPhoneForWhatsApp,
   parseBrlToCents,
   resolveWorkOrderUploadMimeType,
   WORK_ORDER_STATUS_LABELS,
   type WorkOrderStatus,
 } from "@/modules/work-orders/workflow";
 import { createPinCredentials } from "@/modules/work-orders/provider-auth";
+import { hashInviteToken } from "@/modules/tenancy/invitations";
+import { BRAND } from "@/config/brand";
 import { getPublicEnv } from "@/lib/env";
 
 export interface WorkOrderActionState {
@@ -69,15 +72,42 @@ export async function createProviderAction(
   }
 
   const supabase = await createSupabaseServerClient();
+  const normalizedEmail = parsed.data.email ? parsed.data.email.trim().toLowerCase() : null;
+
+  // Se o e-mail já pertence a uma conta CondoFlow (e ainda não está vinculado a outro prestador neste condomínio), vincula automaticamente
+  let autoLinkedUserId: string | null = null;
+  if (normalizedEmail) {
+    const admin = createSupabaseAdminClient();
+    const { data: existingProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .maybeSingle();
+
+    if (existingProfile?.id) {
+      const { data: duplicate } = await supabase
+        .from("service_providers")
+        .select("id")
+        .eq("condominium_id", ctx.condominium.id)
+        .eq("user_id", existingProfile.id)
+        .maybeSingle();
+
+      if (!duplicate) {
+        autoLinkedUserId = existingProfile.id as string;
+      }
+    }
+  }
+
   const { data: provider, error } = await supabase
     .from("service_providers")
     .insert({
       condominium_id: ctx.condominium.id,
+      user_id: autoLinkedUserId,
       company_name: parsed.data.companyName,
       contact_name: parsed.data.contactName || null,
       specialty: parsed.data.specialty,
       phone: parsed.data.phone || null,
-      email: parsed.data.email ? parsed.data.email.toLowerCase() : null,
+      email: normalizedEmail,
       document_number: parsed.data.documentNumber || null,
       notes: parsed.data.notes || null,
     })
@@ -94,12 +124,188 @@ export async function createProviderAction(
     action: "service_provider.created",
     entityType: "service_provider",
     entityId: provider.id,
-    metadata: { company_name: provider.company_name, specialty: parsed.data.specialty },
+    metadata: {
+      company_name: provider.company_name,
+      specialty: parsed.data.specialty,
+      portal_auto_linked: Boolean(autoLinkedUserId),
+    },
   });
 
   revalidatePath(`/c/${condoSlug}/work-orders`);
   revalidatePath("/work-orders");
-  return { success: `Prestador "${provider.company_name}" cadastrado.` };
+  return {
+    success: autoLinkedUserId
+      ? `Prestador "${provider.company_name}" cadastrado e vinculado automaticamente ao Portal do Prestador.`
+      : `Prestador "${provider.company_name}" cadastrado.`,
+  };
+}
+
+export async function inviteOrLinkProviderAction(
+  condoSlug: string,
+  _prev: WorkOrderActionState,
+  formData: FormData
+): Promise<WorkOrderActionState> {
+  const ctx = await requireCondoContext(condoSlug);
+  if (!ctx.isAdmin) {
+    return { error: "Apenas síndico ou subsíndico pode liberar ou convidar prestadores." };
+  }
+  if (!ctx.isWritable) {
+    return { error: "Condomínio suspenso: escrita bloqueada." };
+  }
+
+  const providerId = formData.get("providerId")?.toString().trim() ?? "";
+  if (!providerId) {
+    return { error: "Prestador inválido." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: provider, error: provErr } = await supabase
+    .from("service_providers")
+    .select("id, company_name, contact_name, email, phone, active, user_id")
+    .eq("id", providerId)
+    .eq("condominium_id", ctx.condominium.id)
+    .maybeSingle();
+
+  if (provErr || !provider) {
+    return { error: "Prestador não encontrado neste condomínio." };
+  }
+
+  if (!provider.active) {
+    return { error: "Reative o prestador antes de liberar acesso ao Portal do Prestador." };
+  }
+
+  if (provider.user_id) {
+    return {
+      success: `O prestador "${provider.company_name}" já possui acesso ativo ao Portal do Prestador.`,
+    };
+  }
+
+  const normalizedEmail = (provider.email ?? "").trim().toLowerCase();
+  if (!normalizedEmail) {
+    return {
+      error:
+        "Este prestador ainda não tem e-mail cadastrado. Clique em Editar, informe o e-mail e tente novamente.",
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: existingProfile } = await admin
+    .from("profiles")
+    .select("id, email")
+    .ilike("email", normalizedEmail)
+    .maybeSingle();
+
+  if (existingProfile?.id) {
+    const { data: duplicate } = await supabase
+      .from("service_providers")
+      .select("id, company_name")
+      .eq("condominium_id", ctx.condominium.id)
+      .eq("user_id", existingProfile.id)
+      .neq("id", provider.id)
+      .maybeSingle();
+
+    if (duplicate) {
+      return {
+        error: `A conta (${normalizedEmail}) já está vinculada ao prestador "${duplicate.company_name}" neste condomínio.`,
+      };
+    }
+
+    const { error: linkErr } = await supabase
+      .from("service_providers")
+      .update({ user_id: existingProfile.id })
+      .eq("id", provider.id)
+      .eq("condominium_id", ctx.condominium.id);
+
+    if (linkErr) {
+      if (linkErr.code === "23505") {
+        return { error: "Esta conta já está vinculada a outro prestador neste condomínio." };
+      }
+      return { error: `Não foi possível vincular a conta do prestador: ${linkErr.message}` };
+    }
+
+    await recordAuditLog({
+      condominiumId: ctx.condominium.id,
+      actorId: ctx.user.id,
+      action: "service_provider.portal_linked",
+      entityType: "service_provider",
+      entityId: provider.id,
+      metadata: {
+        email: normalizedEmail,
+        linked_user_id: existingProfile.id,
+      },
+    });
+
+    revalidatePath(`/c/${condoSlug}/work-orders`);
+    revalidatePath("/work-orders");
+    return {
+      success:
+        "Conta encontrada no CondoFlow e vinculada automaticamente ao condomínio! O prestador já pode acessar em /provider.",
+    };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashInviteToken(rawToken);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: invitation, error: invErr } = await supabase
+    .from("provider_invitations")
+    .insert({
+      condominium_id: ctx.condominium.id,
+      provider_id: provider.id,
+      email: normalizedEmail,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      created_by: ctx.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (invErr || !invitation) {
+    return {
+      error: invErr?.message ?? "Não foi possível gerar o convite de ativação do prestador.",
+    };
+  }
+
+  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const inviteLink = `${appUrl}/provider-invite/${rawToken}`;
+  const whatsappMessage = [
+    `Olá${provider.contact_name ? `, ${provider.contact_name}` : ""}!`,
+    `O condomínio *${ctx.condominium.name}* liberou seu acesso ao *Portal do Prestador ${BRAND.name}*.`,
+    "",
+    "Por lá você acompanha Ordens de Serviço da sua especialidade, envia orçamentos e finaliza atendimentos direto pelo celular.",
+    "",
+    "Ative sua conta pelo link abaixo (válido por 7 dias):",
+    inviteLink,
+  ].join("\n");
+
+  const waPhone = normalizeBrazilianPhoneForWhatsApp(provider.phone);
+  const encodedMsg = encodeURIComponent(whatsappMessage);
+  const whatsappUrl = waPhone
+    ? `https://wa.me/${waPhone}?text=${encodedMsg}`
+    : `https://wa.me/?text=${encodedMsg}`;
+
+  await recordAuditLog({
+    condominiumId: ctx.condominium.id,
+    actorId: ctx.user.id,
+    action: "service_provider.portal_invited",
+    entityType: "service_provider",
+    entityId: provider.id,
+    metadata: {
+      invitation_id: invitation.id,
+      email: normalizedEmail,
+      expires_at: expiresAt,
+    },
+  });
+
+  revalidatePath(`/c/${condoSlug}/work-orders`);
+  revalidatePath("/work-orders");
+
+  return {
+    success: `Convite de ativação gerado para "${provider.company_name}" (válido por 7 dias). Envie pelo WhatsApp ou copie o link abaixo.`,
+    providerLink: inviteLink,
+    whatsappUrl,
+    whatsappMessage,
+  };
 }
 
 export async function updateProviderAction(
@@ -1015,7 +1221,7 @@ export async function selectWinningQuoteAction(
   const supabase = await createSupabaseServerClient();
   const { data: quote, error: fetchErr } = await supabase
     .from("work_order_quotes")
-    .select("id, work_order_id, supplier_name, is_selected")
+    .select("id, work_order_id, supplier_name, is_selected, provider_id")
     .eq("id", parsed.data.quoteId)
     .eq("condominium_id", ctx.condominium.id)
     .single();
@@ -1076,6 +1282,18 @@ export async function selectWinningQuoteAction(
     return { error: `Não foi possível marcar o orçamento como vencedor: ${selectErr.message}` };
   }
 
+  if (quote.provider_id) {
+    await supabase
+      .from("work_orders")
+      .update({
+        assigned_provider_id: quote.provider_id,
+        updated_by: ctx.user.id,
+      })
+      .eq("id", quote.work_order_id)
+      .eq("condominium_id", ctx.condominium.id)
+      .is("assigned_provider_id", null);
+  }
+
   await recordAuditLog({
     condominiumId: ctx.condominium.id,
     actorId: ctx.user.id,
@@ -1085,6 +1303,7 @@ export async function selectWinningQuoteAction(
     metadata: {
       work_order_id: quote.work_order_id,
       supplier_name: quote.supplier_name,
+      provider_id: quote.provider_id ?? null,
       previous_selected_quote_ids: previousSelectedIds,
     },
   });

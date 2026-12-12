@@ -75,6 +75,47 @@ export async function GET(request: NextRequest) {
         authorized = isQuoteFile
           ? roles.some((r) => r === "sindico" || r === "subsindico")
           : roles.some((r) => r === "sindico" || r === "subsindico" || r === "zelador");
+
+        // Prestadores autenticados ativos no condomínio:
+        // - /quotes/: somente o próprio orçamento (RLS bloqueia orçamentos concorrentes)
+        // - /updates/: somente se for o prestador atribuído à OS (espelhando RLS de work_order_updates)
+        // - demais arquivos: somente OS visíveis ao prestador segundo RLS
+        if (!authorized) {
+          const { data: activeProvider } = await supabase
+            .from("service_providers")
+            .select("id")
+            .eq("condominium_id", condominiumId)
+            .eq("user_id", user.id)
+            .eq("active", true)
+            .maybeSingle();
+
+          if (activeProvider?.id) {
+            if (isQuoteFile) {
+              const { data: ownQuote } = await supabase
+                .from("work_order_quotes")
+                .select("id")
+                .eq("condominium_id", condominiumId)
+                .eq("provider_id", activeProvider.id)
+                .eq("file_path", filePath)
+                .maybeSingle();
+              authorized = Boolean(ownQuote?.id);
+            } else {
+              const workOrderId = extractEntityIdFromStoragePath(filePath);
+              if (workOrderId) {
+                const { data: allowedWo } = await supabase
+                  .from("work_orders")
+                  .select("id, assigned_provider_id")
+                  .eq("id", workOrderId)
+                  .eq("condominium_id", condominiumId)
+                  .maybeSingle();
+                const isUpdateFile = filePath.includes("/updates/");
+                authorized = isUpdateFile
+                  ? Boolean(allowedWo?.id) && allowedWo?.assigned_provider_id === activeProvider.id
+                  : Boolean(allowedWo?.id);
+              }
+            }
+          }
+        }
       }
     }
   }

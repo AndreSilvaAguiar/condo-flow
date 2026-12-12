@@ -17,6 +17,8 @@ import {
   Settings2,
   Trash2,
   Trophy,
+  UserPlus,
+  Wrench,
   X,
 } from "lucide-react";
 import {
@@ -27,6 +29,7 @@ import {
   deleteWorkOrderPhotoAction,
   deleteWorkOrderQuoteAction,
   generateProviderPinAction,
+  inviteOrLinkProviderAction,
   selectWinningQuoteAction,
   startWorkOrderExecutionAction,
   toggleProviderActiveAction,
@@ -80,6 +83,7 @@ export interface ProviderItem {
   documentNumber: string | null;
   notes: string | null;
   active: boolean;
+  hasPortalAccount?: boolean;
 }
 
 export interface WorkOrderQuoteItem {
@@ -92,6 +96,7 @@ export interface WorkOrderQuoteItem {
   isSelected: boolean;
   notes: string | null;
   createdAt: string;
+  providerId?: string | null;
 }
 
 export interface WorkOrderUpdateItem {
@@ -341,7 +346,16 @@ export function ManageWorkOrderModalBody({
           setUpdates(data.updates);
         }
         if (isAdmin && Array.isArray(data.quotes)) {
-          setQuotes(data.quotes);
+          setQuotes((prev) => {
+            const prevProviderById = new Map(prev.map((item) => [item.id, item.providerId ?? null]));
+            return data.quotes!.map((item) => ({
+              ...item,
+              providerId:
+                item.providerId !== undefined
+                  ? item.providerId
+                  : (prevProviderById.get(item.id) ?? null),
+            }));
+          });
         }
         setDetailsLoaded(true);
       } catch (err) {
@@ -398,6 +412,12 @@ export function ManageWorkOrderModalBody({
   const [execProviderId, setExecProviderId] = useState(wo.assignedProviderId ?? "");
   const [execState, setExecState] = useState<WorkOrderActionState>({});
   const [execPending, startExecTransition] = useTransition();
+
+  useEffect(() => {
+    if (wo.assignedProviderId) {
+      setExecProviderId(wo.assignedProviderId);
+    }
+  }, [wo.assignedProviderId]);
 
   // Estado: Senha + WhatsApp do prestador
   const [whatsappPhone, setWhatsappPhone] = useState(
@@ -765,6 +785,12 @@ export function ManageWorkOrderModalBody({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-slate-900">{q.supplierName}</span>
+                        {q.providerId && (
+                          <Badge variant="secondary" className="gap-1">
+                            <Wrench className="h-3 w-3 text-teal-700" />
+                            Enviado pelo prestador
+                          </Badge>
+                        )}
                         {q.isSelected && (
                           <Badge variant="success" className="gap-1">
                             <Trophy className="h-3 w-3" />
@@ -1539,6 +1565,11 @@ export function WorkOrdersWorkspace({
   const [editProvState, setEditProvState] = useState<WorkOrderActionState>({});
   const [editProvPending, startEditProvTransition] = useTransition();
 
+  // Estado Modal "Liberar / Convidar Portal do Prestador"
+  const [portalInviteProvider, setPortalInviteProvider] = useState<ProviderItem | null>(null);
+  const [portalInviteState, setPortalInviteState] = useState<WorkOrderActionState>({});
+  const [portalInvitePending, startPortalInviteTransition] = useTransition();
+
   const activeProviders = useMemo(() => providers.filter((p) => p.active), [providers]);
 
   const selectedWo = workOrders.find((w) => w.id === selectedWoId) ?? null;
@@ -1703,6 +1734,31 @@ export function WorkOrdersWorkspace({
             err instanceof Error
               ? `Erro ao atualizar prestador: ${err.message}`
               : "Não foi possível atualizar o prestador.",
+        });
+      }
+    });
+  }
+
+  function openPortalInviteModal(provider: ProviderItem) {
+    setPortalInviteProvider(provider);
+    setPortalInviteState({});
+  }
+
+  function handleInviteOrLinkProvider(provider: ProviderItem) {
+    if (portalInvitePending) return;
+    setPortalInviteState({});
+    startPortalInviteTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("providerId", provider.id);
+        const res = await inviteOrLinkProviderAction(condoSlug, {}, fd);
+        setPortalInviteState(res);
+      } catch (err) {
+        setPortalInviteState({
+          error:
+            err instanceof Error
+              ? `Erro ao liberar portal: ${err.message}`
+              : "Não foi possível liberar ou gerar o convite do portal.",
         });
       }
     });
@@ -1966,13 +2022,30 @@ export function WorkOrdersWorkspace({
                             .join(" • ") || "—"}
                         </td>
                         <td className="px-4 py-3.5">
-                          <Badge variant={p.active ? "success" : "secondary"}>
-                            {p.active ? "Ativo" : "Inativo"}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={p.active ? "success" : "secondary"}>
+                              {p.active ? "Ativo" : "Inativo"}
+                            </Badge>
+                            <Badge variant={p.hasPortalAccount ? "success" : "secondary"}>
+                              {p.hasPortalAccount ? "Portal ativo" : "Avulso (sem login)"}
+                            </Badge>
+                          </div>
                         </td>
                         {isAdmin && (
                           <td className="px-5 py-3.5 text-right">
                             <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {!p.hasPortalAccount && isWritable && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="default"
+                                  disabled={!p.active || togglingProviderId === p.id}
+                                  onClick={() => openPortalInviteModal(p)}
+                                >
+                                  <UserPlus className="h-3.5 w-3.5" />
+                                  Liberar / Convidar portal
+                                </Button>
+                              )}
                               {isWritable && (
                                 <Button
                                   type="button"
@@ -2490,6 +2563,176 @@ export function WorkOrdersWorkspace({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal: Liberar / Convidar Portal do Prestador */}
+      <Modal
+        open={Boolean(portalInviteProvider)}
+        onClose={() => {
+          setPortalInviteProvider(null);
+          setPortalInviteState({});
+        }}
+        title="Portal do Prestador"
+        description={
+          portalInviteProvider
+            ? `Libere o acesso de "${portalInviteProvider.companyName}" para enviar orçamentos e gerenciar suas OS.`
+            : undefined
+        }
+        size="md"
+      >
+        {portalInviteProvider && (
+          <div className="space-y-4">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">Empresa / Prestador</span>
+                <span className="font-semibold text-slate-900">
+                  {portalInviteProvider.companyName}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">E-mail</span>
+                <span className="font-medium text-slate-900">
+                  {portalInviteProvider.email || "Não informado"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">WhatsApp</span>
+                <span className="font-medium text-slate-900">
+                  {portalInviteProvider.phone
+                    ? formatPhoneMask(portalInviteProvider.phone)
+                    : "Não informado"}
+                </span>
+              </div>
+            </div>
+
+            {!portalInviteProvider.email ? (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                  Para liberar ou convidar este prestador para o portal, informe primeiro um{" "}
+                  <strong>e-mail</strong> no cadastro dele.
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setPortalInviteProvider(null);
+                      setPortalInviteState({});
+                    }}
+                  >
+                    Fechar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const target = portalInviteProvider;
+                      setPortalInviteProvider(null);
+                      setPortalInviteState({});
+                      openEditProviderModal(target);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar prestador
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {portalInviteState.error && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {portalInviteState.error}
+                  </div>
+                )}
+
+                {portalInviteState.success && (
+                  <div className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
+                    <p className="font-semibold text-emerald-900">{portalInviteState.success}</p>
+
+                    {portalInviteState.providerLink && (
+                      <div className="space-y-1 rounded-lg bg-white p-3">
+                        <span className="text-slate-500">Link de ativação (válido por 7 dias):</span>
+                        <p className="break-all font-mono text-xs text-slate-800">
+                          {portalInviteState.providerLink}
+                        </p>
+                      </div>
+                    )}
+
+                    {(portalInviteState.whatsappUrl ||
+                      portalInviteState.providerLink ||
+                      portalInviteState.whatsappMessage) && (
+                      <div className="flex flex-wrap gap-2">
+                        {portalInviteState.whatsappUrl && (
+                          <a
+                            href={portalInviteState.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="bg-emerald-600 hover:bg-emerald-700"
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                              Enviar pelo WhatsApp
+                            </Button>
+                          </a>
+                        )}
+                        {portalInviteState.providerLink && (
+                          <CopyButton
+                            value={portalInviteState.providerLink}
+                            label="Copiar link"
+                          />
+                        )}
+                        {portalInviteState.whatsappMessage && (
+                          <CopyButton
+                            value={portalInviteState.whatsappMessage}
+                            label="Copiar mensagem"
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!portalInviteState.success && (
+                  <p className="text-xs text-slate-600">
+                    Se já existir uma conta CondoFlow com o e-mail{" "}
+                    <strong>{portalInviteProvider.email}</strong>, ela será vinculada
+                    automaticamente. Caso contrário, geraremos um link de ativação válido por 7
+                    dias para enviar pelo WhatsApp.
+                  </p>
+                )}
+
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setPortalInviteProvider(null);
+                      setPortalInviteState({});
+                    }}
+                  >
+                    Fechar
+                  </Button>
+                  {!portalInviteState.success && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!isWritable || portalInvitePending}
+                      onClick={() => handleInviteOrLinkProvider(portalInviteProvider)}
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {portalInvitePending ? "Processando..." : "Liberar / Gerar convite"}
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </Modal>
 
       {/* Modal: Detalhes / Gestão da OS */}

@@ -11,6 +11,7 @@ import {
 } from "@/modules/tenancy/schemas";
 import { hashInviteToken, isInvitationExpired } from "@/modules/tenancy/invitations";
 import { recordAuditLog } from "@/modules/tenancy/audit";
+import { getUserActiveProviderLinks } from "@/modules/work-orders/provider-context";
 
 export interface AuthActionState {
   error?: string;
@@ -31,7 +32,7 @@ export async function loginAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -43,6 +44,25 @@ export async function loginAction(
   const nextPath = formData.get("next");
   if (typeof nextPath === "string" && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
     redirect(nextPath);
+  }
+
+  if (data.user) {
+    const [profileRes, membershipsRes, providerLinks] = await Promise.all([
+      supabase.from("profiles").select("is_superadmin").eq("id", data.user.id).maybeSingle(),
+      supabase
+        .from("condominium_memberships")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", data.user.id)
+        .eq("status", "active"),
+      getUserActiveProviderLinks(data.user.id),
+    ]);
+
+    const isSuperadmin = Boolean(profileRes.data?.is_superadmin);
+    const hasCondoMemberships = (membershipsRes.count ?? 0) > 0;
+
+    if (!isSuperadmin && !hasCondoMemberships && providerLinks.length > 0) {
+      redirect("/provider");
+    }
   }
 
   redirect("/select-context");

@@ -6,6 +6,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/signup",
   "/invite",
+  "/provider-invite",
   "/join",
   "/os",
   "/api/provider-os",

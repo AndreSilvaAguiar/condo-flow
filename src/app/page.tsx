@@ -6,6 +6,7 @@ import { Building2, ShieldCheck, Smartphone, Users } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getUserActiveProviderLinks } from "@/modules/work-orders/provider-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,23 @@ export default async function HomePage() {
       data: { user },
     } = await supabase.auth.getUser();
     if (user) {
+      const [profileRes, membershipsRes, providerLinks] = await Promise.all([
+        supabase.from("profiles").select("is_superadmin").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("condominium_memberships")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .eq("status", "active"),
+        getUserActiveProviderLinks(user.id),
+      ]);
+
+      const isSuperadmin = Boolean(profileRes.data?.is_superadmin);
+      const hasCondoMemberships = (membershipsRes.count ?? 0) > 0;
+
+      if (!isSuperadmin && !hasCondoMemberships && providerLinks.length > 0) {
+        redirect("/provider");
+      }
+
       redirect("/select-context");
     }
   }

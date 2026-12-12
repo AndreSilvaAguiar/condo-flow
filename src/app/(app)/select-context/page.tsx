@@ -1,10 +1,23 @@
 import Link from "next/link";
-import { Building2, ClipboardList, Clock, Home, LogOut, PlusCircle, Shield, UserCheck } from "lucide-react";
+import { redirect } from "next/navigation";
+import {
+  Building2,
+  ClipboardList,
+  Clock,
+  Home,
+  LogOut,
+  PlusCircle,
+  Shield,
+  UserCheck,
+  Wrench,
+} from "lucide-react";
 import { BRAND } from "@/config/brand";
 import {
   getUserActiveCondoMemberships,
   requireAuthenticatedUser,
 } from "@/modules/tenancy/context";
+import { getUserActiveProviderLinks } from "@/modules/work-orders/provider-context";
+import { WORK_ORDER_CATEGORY_LABELS } from "@/modules/work-orders/workflow";
 import { logoutAction } from "@/app/(auth)/actions";
 import { assignSelfAsSindicoAction } from "@/app/(superadmin)/admin/actions";
 import {
@@ -29,23 +42,29 @@ export default async function SelectContextPage({
   const params = await searchParams;
   const { supabase, user, profile } = await requireAuthenticatedUser();
 
-  const [activeMemberships, userUnitMembershipsRes, pendingRequestsRes, allCondosRes] =
-    await Promise.all([
-      getUserActiveCondoMemberships(user.id),
-      supabase
-        .from("unit_memberships")
-        .select("id, condominium_id, relationship, unit:units(identifier, block:blocks(name))")
-        .eq("user_id", user.id)
-        .eq("status", "active"),
-      supabase
-        .from("unit_memberships")
-        .select("id, relationship, created_at, condominium:condominiums(name), unit:units(identifier)")
-        .eq("user_id", user.id)
-        .eq("status", "pending"),
-      profile.is_superadmin
-        ? supabase.from("condominiums").select("*").order("created_at", { ascending: false })
-        : Promise.resolve({ data: [] }),
-    ]);
+  const [
+    activeMemberships,
+    userUnitMembershipsRes,
+    pendingRequestsRes,
+    allCondosRes,
+    providerLinks,
+  ] = await Promise.all([
+    getUserActiveCondoMemberships(user.id),
+    supabase
+      .from("unit_memberships")
+      .select("id, condominium_id, relationship, unit:units(identifier, block:blocks(name))")
+      .eq("user_id", user.id)
+      .eq("status", "active"),
+    supabase
+      .from("unit_memberships")
+      .select("id, relationship, created_at, condominium:condominiums(name), unit:units(identifier)")
+      .eq("user_id", user.id)
+      .eq("status", "pending"),
+    profile.is_superadmin
+      ? supabase.from("condominiums").select("*").order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    getUserActiveProviderLinks(user.id),
+  ]);
 
   // Agrupa papéis por condomínio
   const condosMap = new Map<string, { condominium: Condominium; roles: CondoRole[] }>();
@@ -99,6 +118,10 @@ export default async function SelectContextPage({
     residentCondos.length > 0 ||
     superadminPlatformCondos.length > 0;
 
+  if (!hasAnyCondo && pendingRequests.length === 0 && !profile.is_superadmin && providerLinks.length > 0) {
+    redirect("/provider");
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto max-w-4xl space-y-8">
@@ -121,6 +144,14 @@ export default async function SelectContextPage({
                 <Button variant="default" size="sm">
                   <ClipboardList className="h-4 w-4" />
                   Todas as OS
+                </Button>
+              </Link>
+            )}
+            {providerLinks.length > 0 && (
+              <Link href="/provider" prefetch={false}>
+                <Button variant="secondary" size="sm">
+                  <Wrench className="h-4 w-4 text-teal-700" />
+                  Portal do Prestador
                 </Button>
               </Link>
             )}
@@ -317,8 +348,83 @@ export default async function SelectContextPage({
           </section>
         )}
 
+        {/* SEÇÃO 4: Portal do Prestador (quando usuário possui vínculos ativos como prestador) */}
+        {providerLinks.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Wrench className="h-4 w-4 text-teal-700" />
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                  Portal do Prestador ({providerLinks.length}{" "}
+                  {providerLinks.length === 1 ? "condomínio" : "condomínios"})
+                </h2>
+              </div>
+              <Link
+                href="/provider"
+                prefetch={false}
+                className="text-xs font-medium text-teal-700 hover:underline"
+              >
+                Abrir Portal do Prestador →
+              </Link>
+            </div>
+
+            <Card className="border-teal-200 bg-gradient-to-br from-teal-50/50 to-white">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base">Acesso para Prestador de Serviço</CardTitle>
+                    <CardDescription>
+                      Visualize OS disponíveis para orçamento, gerencie agendamentos e finalize
+                      serviços em execução.
+                    </CardDescription>
+                  </div>
+                  <Link href="/provider" prefetch={false}>
+                    <Button size="sm">
+                      <Wrench className="h-4 w-4" />
+                      Acessar portal
+                    </Button>
+                  </Link>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-2.5 sm:grid-cols-2">
+                {providerLinks.map((link) => (
+                  <Link
+                    key={`prov-${link.providerId}`}
+                    href="/provider"
+                    prefetch={false}
+                    className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 transition hover:border-teal-500 hover:shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{link.condoName}</p>
+                        <p className="text-xs text-slate-500">{link.companyName}</p>
+                      </div>
+                      <Badge
+                        variant={
+                          link.condoStatus === "active"
+                            ? "success"
+                            : link.condoStatus === "suspended"
+                              ? "destructive"
+                              : "warning"
+                        }
+                      >
+                        {CONDO_STATUS_LABELS[link.condoStatus]}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="secondary">
+                        {WORK_ORDER_CATEGORY_LABELS[link.specialty] ?? link.specialty}
+                      </Badge>
+                    </div>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
         {/* Estado vazio quando realmente não há nenhum condomínio */}
-        {!hasAnyCondo && (
+        {!hasAnyCondo && providerLinks.length === 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Nenhum condomínio vinculado ainda</CardTitle>

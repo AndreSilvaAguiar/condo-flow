@@ -62,6 +62,20 @@ describe("Static SQL & RLS Security Audit (condo-qa-rls-security)", () => {
     expect(sql).toContain("uq_work_order_quotes_single_selected");
   });
 
+  it("enforces provider portal quote uniqueness, provider_invitations RLS, and strict quote isolation", () => {
+    expect(sql).toContain("uq_service_providers_condo_user");
+    expect(sql).toContain("uq_work_order_quotes_wo_provider");
+    expect(sql).toMatch(/alter table public\.provider_invitations enable row level security;/i);
+    expect(sql).toContain("provider_invitations_select_admin");
+    expect(sql).toContain("provider_invitations_insert_admin");
+    expect(sql).toContain("is_active_provider_in_condo");
+    expect(sql).toContain("can_provider_view_work_order");
+    expect(sql).toContain("is_work_order_assigned_provider");
+    expect(sql).toContain("work_order_quotes_select_own_provider");
+    expect(sql).toContain("work_order_quotes_insert_provider");
+    expect(sql).toContain("storage_work_orders_select_provider_own");
+  });
+
   it("keeps resident PII, commercial costs, and provider PIN hashes out of anonymized LGPD RPC functions", () => {
     const slotsMatch = sql.match(
       /create or replace function public\.get_public_reservation_slots[\s\S]*?\$\$;/i
