@@ -224,7 +224,7 @@ function BrlCurrencyInput({
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 dark:text-slate-500">
         R$
       </span>
       <Input
@@ -670,9 +670,9 @@ export function ManageWorkOrderModalBody({
   return (
     <div className="space-y-4">
       {/* Cabeçalho resumido da OS */}
-      <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+      <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-[#0F1623]">
         <div className="flex flex-wrap items-center gap-2">
-          <code className="rounded bg-white px-2 py-0.5 font-mono font-semibold text-slate-800">
+          <code className="rounded bg-white px-2 py-0.5 font-mono font-semibold text-slate-800 ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-teal-300 dark:ring-white/10">
             {wo.code}
           </code>
           <Badge variant="secondary">{wo.condoName}</Badge>
@@ -684,29 +684,48 @@ export function ManageWorkOrderModalBody({
           </Badge>
           <QuotesProgressBadge wo={{ ...wo, quotes }} />
         </div>
-        <p className="pt-1 text-sm font-semibold text-slate-900">{wo.title}</p>
-        <p className="whitespace-pre-line text-slate-700">{wo.description}</p>
-        <div className="flex flex-wrap gap-4 pt-1 text-slate-500">
-          {wo.location && <span>Local: <strong>{wo.location}</strong></span>}
-          <span>Valor estipulado: <strong>{formatCentsBRL(wo.estimatedCostCents)}</strong></span>
-          {wo.finalCostCents !== null && (
-            <span>Valor final: <strong>{formatCentsBRL(wo.finalCostCents)}</strong></span>
+        <p className="pt-1 text-sm font-semibold text-slate-900 dark:text-slate-50">{wo.title}</p>
+        <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">{wo.description}</p>
+        <div className="flex flex-wrap gap-4 pt-1 text-slate-500 dark:text-slate-400">
+          {wo.location && (
+            <span>
+              Local: <strong className="text-slate-800 dark:text-slate-200">{wo.location}</strong>
+            </span>
           )}
-          <span>Prestador: <strong>{wo.assignedProviderName || "Não definido"}</strong></span>
+          <span>
+            Valor estipulado:{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {formatCentsBRL(wo.estimatedCostCents)}
+            </strong>
+          </span>
+          {wo.finalCostCents !== null && (
+            <span>
+              Valor final:{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {formatCentsBRL(wo.finalCostCents)}
+              </strong>
+            </span>
+          )}
+          <span>
+            Prestador:{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {wo.assignedProviderName || "Não definido"}
+            </strong>
+          </span>
         </div>
       </div>
 
       {/* Sub-abas */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
         {isAdmin && (
           <button
             type="button"
             onClick={() => setSection("quotes")}
             className={cn(
-              "border-b-2 px-3 py-2 text-xs font-semibold cursor-pointer",
+              "cursor-pointer border-b-2 px-3 py-2 text-xs font-semibold transition-colors",
               section === "quotes"
-                ? "border-teal-700 text-teal-800"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
             Orçamentos & Execução ({quotes.length}/{REQUIRED_QUOTES_COUNT})
@@ -716,10 +735,10 @@ export function ManageWorkOrderModalBody({
           type="button"
           onClick={() => setSection("provider")}
           className={cn(
-            "border-b-2 px-3 py-2 text-xs font-semibold cursor-pointer",
+            "cursor-pointer border-b-2 px-3 py-2 text-xs font-semibold transition-colors",
             section === "provider"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           Prestador & Finalização
@@ -728,10 +747,10 @@ export function ManageWorkOrderModalBody({
           type="button"
           onClick={() => setSection("status")}
           className={cn(
-            "border-b-2 px-3 py-2 text-xs font-semibold cursor-pointer",
+            "cursor-pointer border-b-2 px-3 py-2 text-xs font-semibold transition-colors",
             section === "status"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           Status & Mural
@@ -740,10 +759,10 @@ export function ManageWorkOrderModalBody({
           type="button"
           onClick={() => setSection("timeline")}
           className={cn(
-            "border-b-2 px-3 py-2 text-xs font-semibold cursor-pointer",
+            "cursor-pointer border-b-2 px-3 py-2 text-xs font-semibold transition-colors",
             section === "timeline"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           Histórico{" "}
@@ -759,7 +778,7 @@ export function ManageWorkOrderModalBody({
           {/* Lista de orçamentos anexados */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Orçamentos anexados ({quotes.length} de {REQUIRED_QUOTES_COUNT})
               </p>
               {wo.quoteWaiverReason && (
@@ -768,26 +787,29 @@ export function ManageWorkOrderModalBody({
             </div>
 
             {quotes.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
+              <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500 dark:border-white/15 dark:text-slate-400">
                 Nenhum orçamento anexado ainda. Anexe 3 orçamentos ou informe a justificativa de
-                dispensa abaixo para avançar para <strong>Em Execução</strong>.
+                dispensa abaixo para avançar para{" "}
+                <strong className="text-slate-800 dark:text-slate-200">Em Execução</strong>.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white dark:divide-white/[0.06] dark:border-white/10 dark:bg-[#131A26]">
                 {quotes.map((q) => (
                   <div
                     key={q.id}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-2 p-3 text-xs",
-                      q.isSelected && "bg-emerald-50/40"
+                      q.isSelected && "bg-emerald-50/50 dark:bg-emerald-500/10"
                     )}
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-slate-900">{q.supplierName}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {q.supplierName}
+                        </span>
                         {q.providerId && (
                           <Badge variant="secondary" className="gap-1">
-                            <Wrench className="h-3 w-3 text-teal-700" />
+                            <Wrench className="h-3 w-3 text-teal-700 dark:text-teal-400" />
                             Enviado pelo prestador
                           </Badge>
                         )}
@@ -798,9 +820,12 @@ export function ManageWorkOrderModalBody({
                           </Badge>
                         )}
                       </div>
-                      <p className="text-slate-500">
-                        Valor: <strong>{formatCentsBRL(q.amountCents)}</strong> • {q.fileName} (
-                        {formatFileSize(q.fileSize)})
+                      <p className="text-slate-500 dark:text-slate-400">
+                        Valor:{" "}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {formatCentsBRL(q.amountCents)}
+                        </strong>{" "}
+                        • {q.fileName} ({formatFileSize(q.fileSize)})
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -809,7 +834,7 @@ export function ManageWorkOrderModalBody({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                          className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-200"
                           disabled={
                             quotePending ||
                             selectingQuoteId === q.id ||
@@ -837,7 +862,7 @@ export function ManageWorkOrderModalBody({
                         variant="ghost"
                         aria-label={`Excluir orçamento de ${q.supplierName}`}
                         title="Excluir orçamento"
-                        className="h-8 w-8 text-red-600 hover:bg-red-50"
+                        className="h-8 w-8 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
                         disabled={
                           !isWritable ||
                           quotePending ||
@@ -856,12 +881,12 @@ export function ManageWorkOrderModalBody({
           </div>
 
           {quoteState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {quoteState.error}
             </div>
           )}
           {quoteState.success && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               {quoteState.success}
             </div>
           )}
@@ -869,10 +894,10 @@ export function ManageWorkOrderModalBody({
           {/* Formulário de novo orçamento */}
           <form
             onSubmit={handleAddQuote}
-            className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+            className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0F1623]"
           >
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-              <FileSpreadsheet className="h-4 w-4 text-teal-700" />
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <FileSpreadsheet className="h-4 w-4 text-teal-700 dark:text-teal-400" />
               Anexar orçamento (PDF ou imagem)
             </p>
 
@@ -951,11 +976,11 @@ export function ManageWorkOrderModalBody({
                   type="file"
                   accept="application/pdf,image/jpeg,image/png,image/webp"
                   onChange={(e) => setSelectedQuoteFile(e.target.files?.[0] ?? null)}
-                  className="h-auto bg-white py-1.5 text-xs"
+                  className="h-auto bg-white py-1.5 text-xs dark:bg-[#131A26]"
                   disabled={!isWritable || quotePending}
                 />
                 {selectedQuoteFile && (
-                  <div className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-[11px] text-slate-600">
+                  <div className="mt-1 flex items-center justify-between gap-2 rounded border border-slate-200/80 bg-white px-2 py-1 text-[11px] text-slate-600 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-300">
                     <span className="truncate">
                       {selectedQuoteFile.name} ({formatFileSize(selectedQuoteFile.size)})
                     </span>
@@ -966,7 +991,7 @@ export function ManageWorkOrderModalBody({
                         if (quoteFileInputRef.current) quoteFileInputRef.current.value = "";
                         setQuoteFileInputKey((k) => k + 1);
                       }}
-                      className="text-red-600 hover:text-red-700"
+                      className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                       aria-label="Remover arquivo selecionado"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -977,13 +1002,13 @@ export function ManageWorkOrderModalBody({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={quoteSelected}
                   onChange={(e) => setQuoteSelected(e.target.checked)}
                   disabled={!isWritable || quotePending}
-                  className="h-4 w-4 accent-teal-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>Marcar como orçamento vencedor</span>
               </label>
@@ -1000,14 +1025,14 @@ export function ManageWorkOrderModalBody({
           {wo.status !== "in_progress" && wo.status !== "completed" && (
             <form
               onSubmit={handleStartExecution}
-              className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4"
+              className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-500/30 dark:bg-teal-500/10"
             >
-              <p className="text-xs font-semibold text-teal-900">
+              <p className="text-xs font-semibold text-teal-900 dark:text-teal-200">
                 Avançar para &ldquo;2 - Em Execução&rdquo; e liberar acesso do prestador
               </p>
 
               {execState.error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                   {execState.error}
                 </div>
               )}
@@ -1068,23 +1093,31 @@ export function ManageWorkOrderModalBody({
         <div className="space-y-4">
           {/* Card com credenciais recém-geradas (aparece imediatamente após iniciar execução ou gerar nova senha) */}
           {activeCredentials?.generatedPin && (
-            <div className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
-              <p className="font-semibold text-emerald-900">{activeCredentials.success}</p>
-              <div className="grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-2">
+            <div className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+              <p className="font-semibold text-emerald-900 dark:text-emerald-300">
+                {activeCredentials.success}
+              </p>
+              <div className="grid gap-2 rounded-lg border border-emerald-200/70 bg-white p-3 sm:grid-cols-2 dark:border-white/10 dark:bg-[#0F1623]">
                 <div>
-                  <span className="text-slate-500">Código da OS:</span>
-                  <p className="font-mono text-sm font-bold text-slate-900">{wo.code}</p>
+                  <span className="text-slate-500 dark:text-slate-400">Código da OS:</span>
+                  <p className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {wo.code}
+                  </p>
                 </div>
                 <div>
-                  <span className="text-slate-500">Senha exclusiva desta OS:</span>
-                  <p className="font-mono text-sm font-bold tracking-widest text-teal-800">
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Senha exclusiva desta OS:
+                  </span>
+                  <p className="font-mono text-sm font-bold tracking-widest text-teal-800 dark:text-teal-300">
                     {activeCredentials.generatedPin}
                   </p>
                 </div>
                 {activeCredentials.providerLink && (
                   <div className="sm:col-span-2">
-                    <span className="text-slate-500">Link direto para o prestador:</span>
-                    <p className="truncate font-mono text-xs text-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Link direto para o prestador:
+                    </span>
+                    <p className="truncate font-mono text-xs text-slate-800 dark:text-slate-200">
                       {activeCredentials.providerLink}
                     </p>
                   </div>
@@ -1118,24 +1151,24 @@ export function ManageWorkOrderModalBody({
           {isAdmin && wo.status !== "completed" && wo.status !== "canceled" && (
             <form
               onSubmit={handleGeneratePin}
-              className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+              className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0F1623]"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                  <KeyRound className="h-4 w-4 text-teal-700" />
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <KeyRound className="h-4 w-4 text-teal-700 dark:text-teal-400" />
                   Acesso do Prestador (Link + Código + Senha)
                 </p>
                 <Badge variant={wo.providerAccessEnabled ? "success" : "secondary"}>
                   {wo.providerAccessEnabled ? "Senha ativa" : "Sem senha ativa"}
                 </Badge>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Gere uma senha exclusiva para esta OS e envie pelo WhatsApp. Por segurança, a senha é
                 exibida apenas no momento da geração.
               </p>
 
               {pinState.error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                   {pinState.error}
                 </div>
               )}
@@ -1169,75 +1202,83 @@ export function ManageWorkOrderModalBody({
           )}
 
           {/* Relatório de Finalização & Fotos Antes/Depois (RF4) */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-xs">
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-white/10 dark:bg-[#131A26]">
             <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1.5 font-semibold text-slate-800">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <p className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 Registro de Execução e Fotos (Antes / Depois)
               </p>
               {wo.providerRecordedAt && (
-                <span className="text-slate-500">
+                <span className="text-slate-500 dark:text-slate-400">
                   Registrado em {formatDateTimeBR(wo.providerRecordedAt)}
                 </span>
               )}
             </div>
 
             {(receiptInfo.companyName || receiptInfo.attendantName) && (
-              <div className="space-y-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-slate-700">
+              <div className="space-y-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-slate-700 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-300">
                 {receiptInfo.companyName && (
                   <p>
-                    <strong>Prestador / Empresa:</strong> {receiptInfo.companyName}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      Prestador / Empresa:
+                    </strong>{" "}
+                    {receiptInfo.companyName}
                   </p>
                 )}
                 {receiptInfo.attendantName && (
                   <p>
-                    <strong>Funcionário que atendeu:</strong> {receiptInfo.attendantName}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      Funcionário que atendeu:
+                    </strong>{" "}
+                    {receiptInfo.attendantName}
                   </p>
                 )}
               </div>
             )}
 
             {wo.providerCompletionNotes ? (
-              <div className="rounded-lg bg-emerald-50/60 p-3 text-slate-800">
-                <p className="mb-1 font-semibold text-emerald-900">Descrição do que foi feito:</p>
+              <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/60 p-3 text-slate-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-slate-200">
+                <p className="mb-1 font-semibold text-emerald-900 dark:text-emerald-300">
+                  Descrição do que foi feito:
+                </p>
                 <p className="whitespace-pre-line">{wo.providerCompletionNotes}</p>
               </div>
             ) : (
-              <p className="text-slate-500">
+              <p className="text-slate-500 dark:text-slate-400">
                 Aguardando finalização e envio das fotos de Antes e Depois pelo prestador.
               </p>
             )}
 
             {photoState.error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                 {photoState.error}
               </div>
             )}
             {photoState.success && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 {photoState.success}
               </div>
             )}
 
             <div className="grid gap-3 pt-1 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <p className="font-semibold uppercase text-slate-500">
+                <p className="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Fotos de ANTES ({wo.beforePhotos.length})
                 </p>
                 {wo.beforePhotos.length === 0 ? (
-                  <p className="text-slate-400">Nenhuma foto anexada.</p>
+                  <p className="text-slate-400 dark:text-slate-500">Nenhuma foto anexada.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {wo.beforePhotos.map((p) => (
                       <div
                         key={p.path}
-                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
                       >
                         <a
                           href={buildSignedFileUrl("condo-work-orders", p.path)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 hover:text-teal-700 hover:underline"
+                          className="inline-flex items-center gap-1 hover:text-teal-700 hover:underline dark:hover:text-teal-300"
                         >
                           <Paperclip className="h-3 w-3" /> {p.name}
                         </a>
@@ -1248,7 +1289,7 @@ export function ManageWorkOrderModalBody({
                             aria-label={`Remover ${p.name}`}
                             disabled={deletingPhotoPath === p.path}
                             onClick={() => handleDeletePhoto("before", p.path)}
-                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -1260,17 +1301,17 @@ export function ManageWorkOrderModalBody({
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-semibold uppercase text-emerald-700">
+                <p className="font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   Fotos de DEPOIS ({wo.afterPhotos.length})
                 </p>
                 {wo.afterPhotos.length === 0 ? (
-                  <p className="text-slate-400">Nenhuma foto anexada.</p>
+                  <p className="text-slate-400 dark:text-slate-500">Nenhuma foto anexada.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {wo.afterPhotos.map((p) => (
                       <div
                         key={p.path}
-                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800"
+                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                       >
                         <a
                           href={buildSignedFileUrl("condo-work-orders", p.path)}
@@ -1287,7 +1328,7 @@ export function ManageWorkOrderModalBody({
                             aria-label={`Remover ${p.name}`}
                             disabled={deletingPhotoPath === p.path}
                             onClick={() => handleDeletePhoto("after", p.path)}
-                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                            className="ml-1 rounded p-0.5 text-red-600 hover:bg-red-100 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -1306,12 +1347,12 @@ export function ManageWorkOrderModalBody({
       {section === "status" && (
         <form onSubmit={handleUpdateStatus} className="space-y-3">
           {statusState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {statusState.error}
             </div>
           )}
           {statusState.success && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               {statusState.success}
             </div>
           )}
@@ -1362,13 +1403,13 @@ export function ManageWorkOrderModalBody({
           </div>
 
           {isAdmin && (
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-[#0F1623]">
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={isPublic}
                   onChange={(e) => setIsPublic(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>Exibir no mural de transparência para moradores (sem custos/prestador)</span>
               </label>
@@ -1383,13 +1424,13 @@ export function ManageWorkOrderModalBody({
             </div>
           )}
 
-          <div className="flex justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             {isAdmin ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
                 disabled={!isWritable}
                 onClick={() => {
                   startStatusTransition(async () => {
@@ -1436,7 +1477,7 @@ export function ManageWorkOrderModalBody({
       {section === "timeline" && (
         <div className="space-y-2.5">
           {detailsError && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <span>{detailsError}</span>
               <Button
                 type="button"
@@ -1454,30 +1495,36 @@ export function ManageWorkOrderModalBody({
               {Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
+                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#131A26]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200" />
-                    <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200" />
+                    <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
+                    <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
                   </div>
-                  <div className="h-3 w-4/5 animate-pulse rounded-xl bg-slate-200" />
+                  <div className="h-3 w-4/5 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
                 </div>
               ))}
             </div>
           ) : updates.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhuma atualização registrada ainda.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Nenhuma atualização registrada ainda.
+            </p>
           ) : (
             updates.map((upd) => (
               <div
                 key={upd.id}
-                className="space-y-1 rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                className="space-y-1 rounded-lg border border-slate-200 bg-white p-3 text-xs dark:border-white/10 dark:bg-[#131A26]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{upd.authorName}</span>
-                  <span className="text-slate-400">{formatDateTimeBR(upd.createdAt)}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {upd.authorName}
+                  </span>
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {formatDateTimeBR(upd.createdAt)}
+                  </span>
                 </div>
                 {upd.newStatus && (
-                  <p className="text-[11px] text-teal-700">
+                  <p className="text-[11px] text-teal-700 dark:text-teal-400">
                     Status:{" "}
                     {upd.previousStatus
                       ? `${WORK_ORDER_STATUS_LABELS[upd.previousStatus]} → `
@@ -1485,7 +1532,7 @@ export function ManageWorkOrderModalBody({
                     <strong>{WORK_ORDER_STATUS_LABELS[upd.newStatus]}</strong>
                   </p>
                 )}
-                <p className="text-slate-700">{upd.note}</p>
+                <p className="text-slate-700 dark:text-slate-300">{upd.note}</p>
               </div>
             ))
           )}
@@ -1512,7 +1559,9 @@ export function WorkOrdersWorkspace({
 }) {
   const [tab, setTab] = useState<"orders" | "providers">("orders");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | WorkOrderStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending_quotes" | WorkOrderStatus>(
+    "all"
+  );
 
   const [createWoOpen, setCreateWoOpen] = useState(false);
   const [createProvOpen, setCreateProvOpen] = useState(false);
@@ -1574,10 +1623,45 @@ export function WorkOrdersWorkspace({
 
   const selectedWo = workOrders.find((w) => w.id === selectedWoId) ?? null;
 
+  const kpiStats = useMemo(() => {
+    let open = 0;
+    let inProgress = 0;
+    let pendingQuotes = 0;
+    let completed = 0;
+    for (const wo of workOrders) {
+      if (wo.status === "open") {
+        open += 1;
+        if (wo.quotes.length < REQUIRED_QUOTES_COUNT && !wo.quoteWaiverReason) {
+          pendingQuotes += 1;
+        }
+      } else if (wo.status === "in_progress") {
+        inProgress += 1;
+      } else if (wo.status === "completed") {
+        completed += 1;
+      }
+    }
+    return { open, inProgress, pendingQuotes, completed };
+  }, [workOrders]);
+
+  function handleKpiClick(targetFilter: "open" | "in_progress" | "pending_quotes" | "completed") {
+    setTab("orders");
+    setStatusFilter((prev) => (prev === targetFilter ? "all" : targetFilter));
+  }
+
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return workOrders.filter((wo) => {
-      if (statusFilter !== "all" && wo.status !== statusFilter) return false;
+      if (statusFilter === "pending_quotes") {
+        if (
+          wo.status !== "open" ||
+          wo.quotes.length >= REQUIRED_QUOTES_COUNT ||
+          Boolean(wo.quoteWaiverReason)
+        ) {
+          return false;
+        }
+      } else if (statusFilter !== "all" && wo.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return `${wo.code} ${wo.title} ${wo.location ?? ""} ${wo.assignedProviderName ?? ""}`
         .toLowerCase()
@@ -1768,13 +1852,23 @@ export function WorkOrdersWorkspace({
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Ordens de Serviço
           </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Fluxo em 3 etapas: <strong>1. Em Aberto</strong> →{" "}
-            <strong>2. Em Execução</strong> (3 orçamentos ou dispensa + WhatsApp do prestador) →{" "}
-            <strong>3. Finalizada</strong>.
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+            Fluxo em 3 etapas:{" "}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              1. Em Aberto
+            </strong>{" "}
+            →{" "}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              2. Em Execução
+            </strong>{" "}
+            (3 orçamentos ou dispensa + WhatsApp do prestador) →{" "}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              3. Finalizada
+            </strong>
+            .
           </p>
         </div>
 
@@ -1809,16 +1903,135 @@ export function WorkOrdersWorkspace({
         </div>
       </div>
 
+      {/* 4 KPI Summary Cards (clickable filters) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => handleKpiClick("open")}
+          aria-pressed={tab === "orders" && statusFilter === "open"}
+          className={cn(
+            "group cursor-pointer rounded-xl border border-slate-200/90 border-l-4 border-l-teal-600 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:border-l-teal-500 dark:bg-[#131A26]",
+            tab === "orders" &&
+              statusFilter === "open" &&
+              "ring-2 ring-teal-500/40 dark:ring-teal-400/40"
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Em Aberto
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {kpiStats.open}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Aguardando início
+              </p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+              <ClipboardList className="h-4.5 w-4.5" />
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleKpiClick("in_progress")}
+          aria-pressed={tab === "orders" && statusFilter === "in_progress"}
+          className={cn(
+            "group cursor-pointer rounded-xl border border-slate-200/90 border-l-4 border-l-amber-500 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:border-l-amber-400 dark:bg-[#131A26]",
+            tab === "orders" &&
+              statusFilter === "in_progress" &&
+              "ring-2 ring-amber-500/40 dark:ring-amber-400/40"
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Em Execução
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {kpiStats.inProgress}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Serviços em andamento
+              </p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <Wrench className="h-4.5 w-4.5" />
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleKpiClick("pending_quotes")}
+          aria-pressed={tab === "orders" && statusFilter === "pending_quotes"}
+          className={cn(
+            "group cursor-pointer rounded-xl border border-slate-200/90 border-l-4 border-l-indigo-500 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:border-l-indigo-400 dark:bg-[#131A26]",
+            tab === "orders" &&
+              statusFilter === "pending_quotes" &&
+              "ring-2 ring-indigo-500/40 dark:ring-indigo-400/40"
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Orçamentos Pendentes
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {kpiStats.pendingQuotes}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Abertas com &lt; {REQUIRED_QUOTES_COUNT} orçamentos
+              </p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <FileSpreadsheet className="h-4.5 w-4.5" />
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleKpiClick("completed")}
+          aria-pressed={tab === "orders" && statusFilter === "completed"}
+          className={cn(
+            "group cursor-pointer rounded-xl border border-slate-200/90 border-l-4 border-l-emerald-600 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:border-l-emerald-500 dark:bg-[#131A26]",
+            tab === "orders" &&
+              statusFilter === "completed" &&
+              "ring-2 ring-emerald-500/40 dark:ring-emerald-400/40"
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Finalizadas
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {kpiStats.completed}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Concluídas e auditadas
+              </p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <CheckCircle2 className="h-4.5 w-4.5" />
+            </span>
+          </div>
+        </button>
+      </div>
+
       {/* Abas */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
         <button
           type="button"
           onClick={() => setTab("orders")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "orders"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <ClipboardList className="h-4 w-4" />
@@ -1830,10 +2043,10 @@ export function WorkOrdersWorkspace({
           type="button"
           onClick={() => setTab("providers")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "providers"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <Briefcase className="h-4 w-4" />
@@ -1847,7 +2060,7 @@ export function WorkOrdersWorkspace({
           <Card>
             <CardContent className="flex flex-wrap items-center gap-3 p-4">
               <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -1858,12 +2071,15 @@ export function WorkOrdersWorkspace({
 
               <Select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as "all" | WorkOrderStatus)}
-                className="w-48"
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as "all" | "pending_quotes" | WorkOrderStatus)
+                }
+                className="w-56"
                 aria-label="Filtrar por status"
               >
                 <option value="all">Todos os status</option>
                 <option value="open">1 - Em Aberto</option>
+                <option value="pending_quotes">Orçamentos pendentes (&lt; 3)</option>
                 <option value="in_progress">2 - Em Execução</option>
                 <option value="completed">3 - Finalizada</option>
                 <option value="canceled">Cancelada</option>
@@ -1875,18 +2091,20 @@ export function WorkOrdersWorkspace({
             <CardContent className="p-0">
               {filteredOrders.length === 0 ? (
                 <div className="px-6 py-14 text-center">
-                  <ClipboardList className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                  <p className="text-sm font-medium text-slate-800">
+                  <ClipboardList className="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" />
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                     Nenhuma Ordem de Serviço encontrada
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Clique em <strong>Nova OS</strong> para cadastrar um serviço.
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Clique em{" "}
+                    <strong className="text-slate-800 dark:text-slate-200">Nova OS</strong> para
+                    cadastrar um serviço.
                   </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase text-slate-500">
+                    <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                       <tr>
                         <th className="px-5 py-3">OS / Serviço</th>
                         <th className="px-4 py-3">Status</th>
@@ -1896,7 +2114,7 @@ export function WorkOrdersWorkspace({
                         <th className="px-5 py-3 text-right">Ações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                       {filteredOrders.map((wo) => (
                         <tr
                           key={wo.id}
@@ -1910,11 +2128,11 @@ export function WorkOrdersWorkspace({
                               setSelectedWoId(wo.id);
                             }
                           }}
-                          className="group cursor-pointer transition-colors hover:bg-teal-50/40 focus-visible:bg-teal-50/50 focus-visible:outline-none"
+                          className="group cursor-pointer transition-colors hover:bg-teal-50/40 focus-visible:bg-teal-50/50 focus-visible:outline-none dark:hover:bg-white/[0.04] dark:focus-visible:bg-white/[0.06]"
                         >
                           <td className="px-5 py-3.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700">
+                              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-800 dark:bg-white/10 dark:text-teal-300">
                                 {wo.code}
                               </code>
                               <Badge variant="secondary">
@@ -1926,11 +2144,13 @@ export function WorkOrdersWorkspace({
                                 </Badge>
                               )}
                             </div>
-                            <p className="mt-1 font-semibold text-slate-900 group-hover:text-teal-800">
+                            <p className="mt-1 font-semibold text-slate-900 group-hover:text-teal-800 dark:text-slate-100 dark:group-hover:text-teal-300">
                               {wo.title}
                             </p>
                             {wo.location && (
-                              <p className="text-xs text-slate-500">Local: {wo.location}</p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                Local: {wo.location}
+                              </p>
                             )}
                           </td>
                           <td className="px-4 py-3.5">
@@ -1941,15 +2161,15 @@ export function WorkOrdersWorkspace({
                           <td className="px-4 py-3.5">
                             <QuotesProgressBadge wo={wo} />
                           </td>
-                          <td className="px-4 py-3.5 text-xs font-medium text-slate-800">
+                          <td className="px-4 py-3.5 text-xs font-medium tabular-nums text-slate-800 dark:text-slate-200">
                             {formatCentsBRL(wo.estimatedCostCents)}
                           </td>
                           <td className="px-4 py-3.5 text-xs">
-                            <p className="font-medium text-slate-800">
+                            <p className="font-medium text-slate-800 dark:text-slate-200">
                               {wo.assignedProviderName || "A definir"}
                             </p>
                             {wo.providerAccessEnabled && (
-                              <span className="text-[11px] text-emerald-700">
+                              <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
                                 Senha WhatsApp ativa
                               </span>
                             )}
@@ -1985,15 +2205,15 @@ export function WorkOrdersWorkspace({
           <CardContent className="p-0">
             {providers.length === 0 ? (
               <div className="px-6 py-14 text-center">
-                <Briefcase className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-sm font-medium text-slate-800">
+                <Briefcase className="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" />
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                   Nenhum prestador cadastrado ainda
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                     <tr>
                       <th className="px-5 py-3">Empresa / Prestador</th>
                       <th className="px-4 py-3">Especialidade</th>
@@ -2002,13 +2222,20 @@ export function WorkOrdersWorkspace({
                       {isAdmin && <th className="px-5 py-3 text-right">Ações</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                     {providers.map((p) => (
-                      <tr key={p.id}>
+                      <tr
+                        key={p.id}
+                        className="transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
+                      >
                         <td className="px-5 py-3.5">
-                          <p className="font-semibold text-slate-900">{p.companyName}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {p.companyName}
+                          </p>
                           {p.contactName && (
-                            <p className="text-xs text-slate-500">Contato: {p.contactName}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Contato: {p.contactName}
+                            </p>
                           )}
                         </td>
                         <td className="px-4 py-3.5">
@@ -2016,7 +2243,7 @@ export function WorkOrdersWorkspace({
                             {WORK_ORDER_CATEGORY_LABELS[p.specialty]}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300">
                           {[p.phone ? formatPhoneMask(p.phone) : null, p.email]
                             .filter(Boolean)
                             .join(" • ") || "—"}
@@ -2094,7 +2321,7 @@ export function WorkOrdersWorkspace({
       >
         <form onSubmit={handleCreateWoSubmit} className="space-y-4">
           {woState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {woState.error}
             </div>
           )}
@@ -2275,11 +2502,11 @@ export function WorkOrdersWorkspace({
                 {woBeforeFiles.map((file, idx) => (
                   <span
                     key={`${file.name}-${idx}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
                   >
-                    <Paperclip className="h-3 w-3 text-slate-400" />
+                    <Paperclip className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                     <span className="max-w-[180px] truncate">{file.name}</span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
                       ({formatFileSize(file.size)})
                     </span>
                     <button
@@ -2288,7 +2515,7 @@ export function WorkOrdersWorkspace({
                       onClick={() =>
                         setWoBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                      className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -2298,13 +2525,13 @@ export function WorkOrdersWorkspace({
             )}
           </div>
 
-          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-            <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-[#0F1623]">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={woPublic}
                 onChange={(e) => setWoPublic(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
+                className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
               />
               <span>Exibir no mural de transparência para moradores (sem custos nem prestador)</span>
             </label>
@@ -2318,7 +2545,7 @@ export function WorkOrdersWorkspace({
             )}
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button type="button" variant="outline" onClick={() => setCreateWoOpen(false)}>
               Cancelar
             </Button>
@@ -2339,7 +2566,7 @@ export function WorkOrdersWorkspace({
       >
         <form onSubmit={handleCreateProviderSubmit} className="space-y-4">
           {provState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {provState.error}
             </div>
           )}
@@ -2430,7 +2657,7 @@ export function WorkOrdersWorkspace({
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button type="button" variant="outline" onClick={() => setCreateProvOpen(false)}>
               Cancelar
             </Button>
@@ -2451,7 +2678,7 @@ export function WorkOrdersWorkspace({
       >
         <form onSubmit={handleUpdateProviderSubmit} className="space-y-4">
           {editProvState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {editProvState.error}
             </div>
           )}
@@ -2549,7 +2776,7 @@ export function WorkOrdersWorkspace({
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button
               type="button"
               variant="outline"
@@ -2582,22 +2809,22 @@ export function WorkOrdersWorkspace({
       >
         {portalInviteProvider && (
           <div className="space-y-4">
-            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-[#0F1623]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500">Empresa / Prestador</span>
-                <span className="font-semibold text-slate-900">
+                <span className="text-slate-500 dark:text-slate-400">Empresa / Prestador</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
                   {portalInviteProvider.companyName}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500">E-mail</span>
-                <span className="font-medium text-slate-900">
+                <span className="text-slate-500 dark:text-slate-400">E-mail</span>
+                <span className="font-medium text-slate-900 dark:text-slate-200">
                   {portalInviteProvider.email || "Não informado"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500">WhatsApp</span>
-                <span className="font-medium text-slate-900">
+                <span className="text-slate-500 dark:text-slate-400">WhatsApp</span>
+                <span className="font-medium text-slate-900 dark:text-slate-200">
                   {portalInviteProvider.phone
                     ? formatPhoneMask(portalInviteProvider.phone)
                     : "Não informado"}
@@ -2607,7 +2834,7 @@ export function WorkOrdersWorkspace({
 
             {!portalInviteProvider.email ? (
               <div className="space-y-3">
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                   Para liberar ou convidar este prestador para o portal, informe primeiro um{" "}
                   <strong>e-mail</strong> no cadastro dele.
                 </div>
@@ -2641,19 +2868,23 @@ export function WorkOrdersWorkspace({
             ) : (
               <>
                 {portalInviteState.error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                     {portalInviteState.error}
                   </div>
                 )}
 
                 {portalInviteState.success && (
-                  <div className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
-                    <p className="font-semibold text-emerald-900">{portalInviteState.success}</p>
+                  <div className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+                    <p className="font-semibold text-emerald-900 dark:text-emerald-300">
+                      {portalInviteState.success}
+                    </p>
 
                     {portalInviteState.providerLink && (
-                      <div className="space-y-1 rounded-lg bg-white p-3">
-                        <span className="text-slate-500">Link de ativação (válido por 7 dias):</span>
-                        <p className="break-all font-mono text-xs text-slate-800">
+                      <div className="space-y-1 rounded-lg border border-emerald-200/70 bg-white p-3 dark:border-white/10 dark:bg-[#0F1623]">
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Link de ativação (válido por 7 dias):
+                        </span>
+                        <p className="break-all font-mono text-xs text-slate-800 dark:text-teal-300">
                           {portalInviteState.providerLink}
                         </p>
                       </div>
@@ -2697,15 +2928,17 @@ export function WorkOrdersWorkspace({
                 )}
 
                 {!portalInviteState.success && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     Se já existir uma conta CondoFlow com o e-mail{" "}
-                    <strong>{portalInviteProvider.email}</strong>, ela será vinculada
-                    automaticamente. Caso contrário, geraremos um link de ativação válido por 7
-                    dias para enviar pelo WhatsApp.
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      {portalInviteProvider.email}
+                    </strong>
+                    , ela será vinculada automaticamente. Caso contrário, geraremos um link de
+                    ativação válido por 7 dias para enviar pelo WhatsApp.
                   </p>
                 )}
 
-                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
                   <Button
                     type="button"
                     variant="outline"

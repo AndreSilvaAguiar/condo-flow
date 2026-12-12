@@ -1,3 +1,4 @@
+import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { SignupForm } from "./signup-form";
 
 export default async function SignupPage({
@@ -7,8 +8,11 @@ export default async function SignupPage({
 }) {
   const params = await searchParams;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+    <AuthSplitLayout
+      headline="Comece sua gestão condominial com clareza."
+      subtitle="Crie sua conta uma única vez para acessar condomínios, unidades, avisos e ordens de serviço com total segurança."
+    >
       <SignupForm nextPath={params.next} />
-    </main>
+    </AuthSplitLayout>
   );
 }

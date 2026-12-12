@@ -21,6 +21,7 @@ import { BRAND } from "@/config/brand";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/app/(auth)/actions";
 import { CONDO_STATUS_LABELS, ROLE_LABELS, type CondoRole, type CondoStatus } from "@/types/domain";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -85,16 +86,16 @@ export function CondoShell({
   const mobileNavItems = navItems.slice(0, 5);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      {/* Sidebar Desktop (Síndico / Superadmin / Morador em desktop) */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white">
+    <div className="flex min-h-screen bg-slate-100 dark:bg-[#0B0F17]">
+      {/* Sidebar Desktop — Executivo Arquitetônico Navy */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800/80 bg-[#0F172A] text-slate-200 md:flex">
+        <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
             <Building2 className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900">{condoName}</p>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-sm font-bold text-white">{condoName}</p>
+            <p className="truncate text-xs text-slate-400">
               {ROLE_LABELS[primaryRole]}
               {unitLabels.length > 0 ? ` • ${unitLabels[0]}` : ""}
             </p>
@@ -113,8 +114,8 @@ export function CondoShell({
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-teal-50 text-teal-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-teal-600 text-white shadow-sm shadow-teal-950/30"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -124,52 +125,70 @@ export function CondoShell({
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-slate-200 p-3">
+        <div className="space-y-1.5 border-t border-white/10 p-3">
           {isAdmin && (
-            <Link href="/work-orders" prefetch={false} className="block">
-              <Button variant="outline" size="sm" className="w-full justify-start">
-                <ClipboardList className="h-4 w-4 text-teal-700" />
-                Todas as minhas OS
-              </Button>
+            <Link
+              href="/work-orders"
+              prefetch={false}
+              className="flex h-9 w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <ClipboardList className="h-4 w-4 shrink-0 text-teal-400" />
+              <span className="truncate">Todas as minhas OS</span>
             </Link>
           )}
-          <Link href="/select-context" prefetch={false} className="block">
-            <Button variant="outline" size="sm" className="w-full justify-start">
-              <ArrowLeftRight className="h-4 w-4" />
-              Trocar condomínio
-            </Button>
+          <Link
+            href="/select-context"
+            prefetch={false}
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <ArrowLeftRight className="h-4 w-4 shrink-0 text-slate-400" />
+            <span className="truncate">Trocar condomínio</span>
           </Link>
           {isSuperadmin && (
-            <Link href="/admin" prefetch={false} className="block">
-              <Button variant="secondary" size="sm" className="w-full justify-start">
-                <Shield className="h-4 w-4 text-teal-700" />
-                Superadmin
-              </Button>
+            <Link
+              href="/admin"
+              prefetch={false}
+              className="flex h-9 w-full items-center gap-2 rounded-lg border border-teal-500/25 bg-teal-500/10 px-3 text-xs font-medium text-teal-200 transition-colors hover:bg-teal-500/20 hover:text-white"
+            >
+              <Shield className="h-4 w-4 shrink-0 text-teal-400" />
+              <span className="truncate">Superadmin</span>
             </Link>
           )}
-          <form action={logoutAction}>
-            <Button variant="ghost" size="sm" type="submit" className="w-full justify-start text-slate-600">
-              <LogOut className="h-4 w-4" />
-              Sair ({userName.split(" ")[0]})
-            </Button>
-          </form>
+          <div className="flex items-center gap-2 pt-1">
+            <form action={logoutAction} className="min-w-0 flex-1">
+              <button
+                type="submit"
+                className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-xs font-medium text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span className="truncate">Sair ({userName.split(" ")[0]})</span>
+              </button>
+            </form>
+            <ThemeToggle variant="navy" />
+          </div>
         </div>
       </aside>
 
       {/* Área Principal */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar Mobile + Status Desktop */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:h-16 md:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:h-16 md:px-6 dark:border-white/10 dark:bg-[#0F1623]/95">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white md:hidden">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-sm md:hidden">
               <Building2 className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900 md:hidden">{condoName}</p>
+              <p className="truncate text-sm font-semibold text-slate-900 md:hidden dark:text-slate-50">
+                {condoName}
+              </p>
               <div className="hidden items-center gap-2 md:flex">
-                <span className="text-sm font-medium text-slate-500">{BRAND.name}</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-sm font-semibold text-slate-900">{condoName}</span>
+                <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                  {BRAND.name}
+                </span>
+                <span className="text-slate-300 dark:text-slate-600">/</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  {condoName}
+                </span>
                 <Badge
                   variant={
                     condoStatus === "active"
@@ -183,7 +202,7 @@ export function CondoShell({
                 </Badge>
               </div>
               {unitLabels.length > 0 && (
-                <p className="truncate text-xs text-slate-500 md:hidden">
+                <p className="truncate text-xs text-slate-500 md:hidden dark:text-slate-400">
                   {unitLabels.join(", ")}
                 </p>
               )}
@@ -212,11 +231,12 @@ export function CondoShell({
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
             </Link>
+            <ThemeToggle variant="surface" />
           </div>
         </header>
 
         {condoStatus === "suspended" && (
-          <div className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 md:px-6">
+          <div className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 md:px-6 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
               Este condomínio está <strong>suspenso</strong>. As operações de escrita estão
@@ -229,7 +249,7 @@ export function CondoShell({
       </div>
 
       {/* Bottom Navigation Mobile (PWA) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white md:hidden dark:border-white/10 dark:bg-[#0F1623]">
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -239,8 +259,10 @@ export function CondoShell({
               href={item.href}
               prefetch={false}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium",
-                active ? "text-teal-700" : "text-slate-500"
+                "flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
+                active
+                  ? "text-teal-600 dark:text-teal-400"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
               <Icon className="h-5 w-5" />

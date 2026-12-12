@@ -18,8 +18,18 @@ export function CopyButton({ value, label = "Copiar" }: { value: string; label?:
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={handleCopy}
+      className="dark:hover:bg-white/10"
+    >
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+      ) : (
+        <Copy className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+      )}
       {copied ? "Copiado!" : label}
     </Button>
   );

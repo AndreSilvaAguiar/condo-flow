@@ -38,17 +38,17 @@ export default async function WorkOrdersPage({
     return (
       <div className="mx-auto max-w-4xl space-y-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Manutenções do Condomínio
           </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
             Acompanhe o andamento das ordens de serviço publicadas pela administração.
           </p>
         </div>
 
         {items.length === 0 ? (
           <Card>
-            <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+            <CardContent className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
               Nenhuma manutenção pública em andamento no momento.
             </CardContent>
           </Card>
@@ -62,7 +62,7 @@ export default async function WorkOrdersPage({
                   <CardHeader className="pb-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs">
+                        <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-800 dark:bg-white/10 dark:text-teal-300">
                           {String(wo.code)}
                         </code>
                         <Badge variant="secondary">{WORK_ORDER_CATEGORY_LABELS[cat] ?? cat}</Badge>
@@ -77,7 +77,7 @@ export default async function WorkOrdersPage({
                       Atualizado em {formatDateTimeBR(String(wo.updated_at))}
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="text-sm text-slate-700">
+                  <CardContent className="text-sm text-slate-700 dark:text-slate-300">
                     {String(wo.public_summary ?? wo.title)}
                   </CardContent>
                 </Card>

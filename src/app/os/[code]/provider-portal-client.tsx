@@ -30,6 +30,7 @@ import {
 import { formatFileSize } from "@/modules/files/storage";
 import { prepareUploadFiles, validateTotalUploadPayload } from "@/lib/client-image";
 import { formatDateTimeBR } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,59 +58,76 @@ export function ProviderLoginCard({ initialCode = "" }: { initialCode?: string }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
-            <KeyRound className="h-6 w-6" />
+    <main className="flex min-h-screen flex-col bg-slate-100 dark:bg-[#0B0F17]">
+      <header className="border-b border-white/10 bg-[#0F172A] px-4 py-3.5 text-slate-100">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
+              <KeyRound className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">{BRAND.name}</p>
+              <p className="text-xs text-slate-400">Portal da Ordem de Serviço</p>
+            </div>
           </div>
-          <CardTitle className="text-xl">{BRAND.name} — Portal da OS</CardTitle>
-          <CardDescription>
-            Informe o <strong>Código da OS</strong> e a <strong>Senha</strong> enviados pelo síndico
-            no WhatsApp.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {state.error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
-                {state.error}
+          <ThemeToggle variant="navy" />
+        </div>
+      </header>
+
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/20">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <CardTitle className="text-xl">{BRAND.name} — Portal da OS</CardTitle>
+            <CardDescription>
+              Informe o <strong>Código da OS</strong> e a <strong>Senha</strong> enviados pelo síndico
+              no WhatsApp.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {state.error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                  {state.error}
+                </div>
+              )}
+
+              <div>
+                <Label htmlFor="provider-code">Código da OS</Label>
+                <Input
+                  id="provider-code"
+                  name="code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="Ex.: OS-2026-A1B2"
+                  required
+                  className="h-12 font-mono text-base uppercase tracking-wider"
+                />
               </div>
-            )}
 
-            <div>
-              <Label htmlFor="provider-code">Código da OS</Label>
-              <Input
-                id="provider-code"
-                name="code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="Ex.: OS-2026-A1B2"
-                required
-                className="h-12 font-mono text-base uppercase tracking-wider"
-              />
-            </div>
+              <div>
+                <Label htmlFor="provider-pin">Senha da OS</Label>
+                <Input
+                  id="provider-pin"
+                  name="pin"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.toUpperCase())}
+                  placeholder="Ex.: K7M9P2"
+                  required
+                  autoComplete="one-time-code"
+                  className="h-12 font-mono text-base uppercase tracking-widest"
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="provider-pin">Senha da OS</Label>
-              <Input
-                id="provider-pin"
-                name="pin"
-                value={pin}
-                onChange={(e) => setPin(e.target.value.toUpperCase())}
-                placeholder="Ex.: K7M9P2"
-                required
-                autoComplete="one-time-code"
-                className="h-12 font-mono text-base uppercase tracking-widest"
-              />
-            </div>
-
-            <Button type="submit" size="lg" className="w-full" disabled={pending}>
-              {pending ? "Verificando..." : "Acessar Ordem de Serviço"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Button type="submit" size="lg" className="w-full" disabled={pending}>
+                {pending ? "Verificando..." : "Acessar Ordem de Serviço"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }
@@ -236,23 +254,31 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-12">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-3">
+    <main className="min-h-screen bg-slate-100 pb-12 dark:bg-[#0B0F17]">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0F172A] px-4 py-3 text-slate-100">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
               <Building2 className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-slate-900">{wo.condoName}</p>
-              <p className="font-mono text-xs text-slate-500">{wo.code}</p>
+              <p className="truncate text-sm font-bold text-white">{wo.condoName}</p>
+              <p className="font-mono text-xs text-teal-300">{wo.code}</p>
             </div>
           </div>
 
-          <Button type="button" size="sm" variant="ghost" onClick={handleLogout} disabled={pending}>
-            <LogOut className="h-4 w-4" />
-            Sair
-          </Button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={pending}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4" />
+              Sair
+            </button>
+            <ThemeToggle variant="navy" />
+          </div>
         </div>
       </header>
 
@@ -276,20 +302,20 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
               </CardDescription>
             )}
             {wo.assignedProviderName && (
-              <CardDescription className="flex items-center gap-1 pt-0.5 text-teal-800">
+              <CardDescription className="flex items-center gap-1 pt-0.5 text-teal-700 dark:text-teal-400">
                 <Building2 className="h-3.5 w-3.5" />
                 Prestador designado: <strong className="font-semibold">{wo.assignedProviderName}</strong>
               </CardDescription>
             )}
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
               {wo.description}
             </p>
 
             {wo.beforePhotos.length > 0 && (
-              <div className="space-y-1.5 border-t border-slate-100 pt-3">
-                <p className="text-xs font-semibold uppercase text-slate-500">
+              <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-white/10">
+                <p className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
                   Fotos registradas (Antes)
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -299,7 +325,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                       href={`/api/provider-os/file?path=${encodeURIComponent(p.path)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-teal-500 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-200 dark:hover:border-teal-400"
                     >
                       <Paperclip className="h-3.5 w-3.5" />
                       {p.name}
@@ -313,17 +339,17 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
 
         {/* Se já foi finalizada: exibe comprovante */}
         {isCompleted ? (
-          <Card className="border-emerald-300 bg-emerald-50/60">
+          <Card className="border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/30 dark:bg-emerald-500/10">
             <CardHeader>
-              <div className="flex items-center gap-2 text-emerald-800">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="h-6 w-6" />
                 <CardTitle className="text-lg">Ordem de Serviço Finalizada</CardTitle>
               </div>
-              <CardDescription className="text-emerald-900/80">
+              <CardDescription className="text-emerald-900/80 dark:text-emerald-200/80">
                 Registro concluído e enviado automaticamente para o síndico do condomínio.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm text-slate-800">
+            <CardContent className="space-y-3 text-sm text-slate-800 dark:text-slate-200">
               {receiptCompanyName && (
                 <p>
                   <strong>Prestador / Empresa:</strong> {receiptCompanyName}
@@ -341,7 +367,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
               {wo.providerCompletionNotes && (
                 <div>
                   <p className="font-semibold">Descrição do serviço realizado:</p>
-                  <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-3 text-slate-700">
+                  <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-3 text-slate-700 dark:bg-[#0F1623] dark:text-slate-200">
                     {wo.providerCompletionNotes}
                   </p>
                 </div>
@@ -349,7 +375,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
 
               {wo.afterPhotos.length > 0 && (
                 <div className="space-y-1.5 pt-2">
-                  <p className="text-xs font-semibold uppercase text-emerald-800">
+                  <p className="text-xs font-semibold uppercase text-emerald-800 dark:text-emerald-300">
                     Fotos de Depois anexadas
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -359,7 +385,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                         href={`/api/provider-os/file?path=${encodeURIComponent(p.path)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-[#0F1623] dark:text-emerald-300"
                       >
                         <Paperclip className="h-3.5 w-3.5" />
                         {p.name}
@@ -375,7 +401,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <Camera className="h-5 w-5 text-teal-700" />
+                <Camera className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                 Finalizar Ordem de Serviço
               </CardTitle>
               <CardDescription>
@@ -386,12 +412,12 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
             <CardContent>
               <form onSubmit={handleFinalize} className="space-y-4">
                 {state.error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                     {state.error}
                   </div>
                 )}
                 {state.success && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     {state.success}
                   </div>
                 )}
@@ -403,7 +429,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                       className="flex items-center justify-between gap-2"
                     >
                       <span>Prestador / Empresa designado</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                         <Lock className="h-3 w-3" />
                         Definido na OS
                       </span>
@@ -414,7 +440,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                       readOnly
                       aria-readonly="true"
                       tabIndex={-1}
-                      className="h-11 cursor-not-allowed bg-slate-100 font-medium text-slate-700"
+                      className="h-11 cursor-not-allowed bg-slate-100 font-medium text-slate-700 dark:bg-white/5 dark:text-slate-300"
                     />
                   </div>
                 ) : (
@@ -460,11 +486,11 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                   />
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0F1623]">
                   <Label htmlFor="beforePhotos" className="mb-0">
                     Foto(s) de ANTES do trabalho * (até 3 imagens)
                   </Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Toque abaixo para tirar foto com a câmera do celular ou escolher da galeria.
                   </p>
                   <Input
@@ -474,14 +500,14 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                     capture="environment"
                     multiple
                     onChange={(e) => handlePickFiles(setBeforeFiles, e)}
-                    className="h-auto bg-white py-2.5"
+                    className="h-auto bg-white py-2.5 dark:bg-[#131A26]"
                   />
                   {beforeFiles.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {beforeFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-200"
                         >
                           <Paperclip className="h-3 w-3 text-slate-400" />
                           <span className="max-w-[160px] truncate">{f.name}</span>
@@ -494,7 +520,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                             onClick={() =>
                               setBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -504,11 +530,11 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
                   <Label htmlFor="afterPhotos" className="mb-0">
                     Foto(s) de DEPOIS do trabalho * (até 3 imagens)
                   </Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Mostre o serviço finalizado com clareza para registro do condomínio.
                   </p>
                   <Input
@@ -518,18 +544,18 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                     capture="environment"
                     multiple
                     onChange={(e) => handlePickFiles(setAfterFiles, e)}
-                    className="h-auto bg-white py-2.5"
+                    className="h-auto bg-white py-2.5 dark:bg-[#131A26]"
                   />
                   {afterFiles.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {afterFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs text-emerald-800"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-[#131A26] dark:text-emerald-300"
                         >
-                          <Paperclip className="h-3 w-3 text-emerald-600" />
+                          <Paperclip className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                           <span className="max-w-[160px] truncate">{f.name}</span>
-                          <span className="text-[11px] text-emerald-600">
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
                             ({formatFileSize(f.size)})
                           </span>
                           <button
@@ -538,7 +564,7 @@ export function ProviderWorkOrderClient({ wo }: { wo: ProviderWorkOrderView }) {
                             onClick={() =>
                               setAfterFiles((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <X className="h-3 w-3" />
                           </button>

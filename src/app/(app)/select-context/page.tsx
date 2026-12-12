@@ -28,6 +28,7 @@ import {
   type Condominium,
   type UnitRelationship,
 } from "@/types/domain";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,16 +124,16 @@ export default async function SelectContextPage({
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8">
-      <div className="mx-auto max-w-4xl space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+    <main className="min-h-screen bg-slate-100 pb-12 dark:bg-[#0B0F17]">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0F172A] text-slate-100">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">{BRAND.name}</h1>
-              <p className="text-xs text-slate-500">
+              <h1 className="text-lg font-bold tracking-tight text-white">{BRAND.name}</h1>
+              <p className="text-xs text-slate-400">
                 Olá, {profile.full_name || user.email}
               </p>
             </div>
@@ -140,46 +141,59 @@ export default async function SelectContextPage({
 
           <div className="flex flex-wrap items-center gap-2">
             {canViewConsolidatedOs && (
-              <Link href="/work-orders" prefetch={false}>
-                <Button variant="default" size="sm">
-                  <ClipboardList className="h-4 w-4" />
-                  Todas as OS
-                </Button>
+              <Link
+                href="/work-orders"
+                prefetch={false}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white shadow-sm shadow-teal-950/30 transition-colors hover:bg-teal-500"
+              >
+                <ClipboardList className="h-4 w-4" />
+                Todas as OS
               </Link>
             )}
             {providerLinks.length > 0 && (
-              <Link href="/provider" prefetch={false}>
-                <Button variant="secondary" size="sm">
-                  <Wrench className="h-4 w-4 text-teal-700" />
-                  Portal do Prestador
-                </Button>
+              <Link
+                href="/provider"
+                prefetch={false}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10"
+              >
+                <Wrench className="h-4 w-4 text-teal-400" />
+                Portal do Prestador
               </Link>
             )}
             {profile.is_superadmin && (
-              <Link href="/admin" prefetch={false}>
-                <Button variant="secondary" size="sm">
-                  <Shield className="h-4 w-4 text-teal-700" />
-                  Painel Superadmin
-                </Button>
+              <Link
+                href="/admin"
+                prefetch={false}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-teal-400/25 bg-teal-500/15 px-3 text-xs font-medium text-teal-200 transition-colors hover:bg-teal-500/25 hover:text-white"
+              >
+                <Shield className="h-4 w-4 text-teal-400" />
+                Painel Superadmin
               </Link>
             )}
-            <Link href="/join">
-              <Button variant="outline" size="sm">
-                <PlusCircle className="h-4 w-4" />
-                Entrar com código
-              </Button>
+            <Link
+              href="/join"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10"
+            >
+              <PlusCircle className="h-4 w-4 text-slate-300" />
+              Entrar com código
             </Link>
             <form action={logoutAction}>
-              <Button variant="ghost" size="sm" type="submit">
+              <button
+                type="submit"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              >
                 <LogOut className="h-4 w-4" />
                 Sair
-              </Button>
+              </button>
             </form>
+            <ThemeToggle variant="navy" />
           </div>
-        </header>
+        </div>
+      </header>
 
+      <div className="mx-auto max-w-4xl space-y-8 px-4 pt-8">
         {params.requested === "1" && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
             Solicitação enviada! Assim que o síndico aprovar seu vínculo, o condomínio aparecerá
             disponível abaixo.
           </div>
@@ -190,8 +204,8 @@ export default async function SelectContextPage({
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-teal-700" />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                <UserCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Condomínios onde você é Síndico / Gestão ({managedCondos.length})
                 </h2>
               </div>
@@ -199,7 +213,7 @@ export default async function SelectContextPage({
                 <Link
                   href="/work-orders"
                   prefetch={false}
-                  className="text-xs font-medium text-teal-700 hover:underline"
+                  className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                 >
                   Ver todas as OS consolidadas →
                 </Link>
@@ -211,7 +225,7 @@ export default async function SelectContextPage({
                 const staffRoles = roles.filter((r) => r !== "morador");
                 return (
                   <Link key={`mgr-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`} prefetch={false}>
-                    <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
+                    <Card className="h-full transition hover:border-teal-500 hover:shadow-md dark:hover:border-teal-400/60">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2">
                           <CardTitle className="text-base">{condominium.name}</CardTitle>
@@ -229,7 +243,9 @@ export default async function SelectContextPage({
                         </div>
                         <CardDescription>
                           Acesso administrativo • código{" "}
-                          <code className="font-mono font-medium">{condominium.join_code}</code>
+                          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-800 dark:bg-white/10 dark:text-teal-300">
+                            {condominium.join_code}
+                          </code>
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="flex flex-wrap gap-1.5">
@@ -251,8 +267,8 @@ export default async function SelectContextPage({
         {residentCondos.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center gap-2">
-              <Home className="h-4 w-4 text-teal-700" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+              <Home className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 Condomínios onde você é Morador ({residentCondos.length})
               </h2>
             </div>
@@ -262,7 +278,7 @@ export default async function SelectContextPage({
                 const myUnits = unitsByCondo.get(condominium.id) ?? [];
                 return (
                   <Link key={`res-${condominium.id}`} href={`/c/${condominium.slug}/dashboard`} prefetch={false}>
-                    <Card className="h-full transition hover:border-teal-500 hover:shadow-sm">
+                    <Card className="h-full transition hover:border-teal-500 hover:shadow-md dark:hover:border-teal-400/60">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2">
                           <CardTitle className="text-base">{condominium.name}</CardTitle>
@@ -303,8 +319,8 @@ export default async function SelectContextPage({
         {profile.is_superadmin && superadminPlatformCondos.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-teal-700" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+              <Shield className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 Condomínios da plataforma — Acesso Superadmin ({superadminPlatformCondos.length})
               </h2>
             </div>
@@ -328,7 +344,10 @@ export default async function SelectContextPage({
                       </Badge>
                     </div>
                     <CardDescription>
-                      Código: <code className="font-mono">{condominium.join_code}</code>
+                      Código:{" "}
+                      <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800 dark:bg-white/10 dark:text-teal-300">
+                        {condominium.join_code}
+                      </code>
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-wrap items-center gap-2">
@@ -353,8 +372,8 @@ export default async function SelectContextPage({
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Wrench className="h-4 w-4 text-teal-700" />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
+                <Wrench className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Portal do Prestador ({providerLinks.length}{" "}
                   {providerLinks.length === 1 ? "condomínio" : "condomínios"})
                 </h2>
@@ -362,13 +381,13 @@ export default async function SelectContextPage({
               <Link
                 href="/provider"
                 prefetch={false}
-                className="text-xs font-medium text-teal-700 hover:underline"
+                className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
               >
                 Abrir Portal do Prestador →
               </Link>
             </div>
 
-            <Card className="border-teal-200 bg-gradient-to-br from-teal-50/50 to-white">
+            <Card className="border-teal-200 bg-gradient-to-br from-teal-50/50 to-white dark:border-teal-500/25 dark:from-teal-950/30 dark:to-[#131A26]">
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -392,12 +411,16 @@ export default async function SelectContextPage({
                     key={`prov-${link.providerId}`}
                     href="/provider"
                     prefetch={false}
-                    className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 transition hover:border-teal-500 hover:shadow-xs"
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-teal-500 hover:shadow-xs dark:border-white/10 dark:bg-[#0F1623] dark:hover:border-teal-400/60"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{link.condoName}</p>
-                        <p className="text-xs text-slate-500">{link.companyName}</p>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                          {link.condoName}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {link.companyName}
+                        </p>
                       </div>
                       <Badge
                         variant={
@@ -449,7 +472,7 @@ export default async function SelectContextPage({
         {/* Solicitações aguardando aprovação */}
         {pendingRequests.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Solicitações aguardando aprovação
             </h2>
             <div className="space-y-2">
@@ -459,15 +482,15 @@ export default async function SelectContextPage({
                 return (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm"
+                    className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm dark:border-amber-500/30 dark:bg-amber-500/10"
                   >
                     <div className="flex items-center gap-3">
-                      <Clock className="h-5 w-5 text-amber-600" />
+                      <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                       <div>
-                        <p className="font-medium text-slate-900">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">
                           {condo?.name ?? "Condomínio"} — Unidade {unit?.identifier ?? ""}
                         </p>
-                        <p className="text-xs text-slate-600">
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
                           Aguardando aprovação do síndico ({req.relationship})
                         </p>
                       </div>

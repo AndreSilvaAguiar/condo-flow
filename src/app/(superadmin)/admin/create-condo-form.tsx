@@ -34,18 +34,18 @@ export function CreateCondoForm({ plans }: { plans: Plan[] }) {
       <CardContent>
         <form action={formAction} className="grid gap-4 md:grid-cols-2">
           {state.error && (
-            <div className="md:col-span-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="md:col-span-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {state.error}
             </div>
           )}
 
           {state.success && (
-            <div className="md:col-span-2 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            <div className="md:col-span-2 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               <p className="font-medium">{state.success}</p>
               {state.inviteLink && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-xs text-emerald-800">Link de convite do síndico:</span>
-                  <code className="max-w-full truncate rounded bg-white px-2 py-1 text-xs">
+                  <span className="text-xs text-emerald-800 dark:text-emerald-300">Link de convite do síndico:</span>
+                  <code className="max-w-full truncate rounded bg-white px-2 py-1 text-xs text-slate-800 dark:bg-[#0F1623] dark:text-teal-300">
                     {state.inviteLink}
                   </code>
                   <CopyButton value={state.inviteLink} label="Copiar convite" />
@@ -104,12 +104,12 @@ export function CreateCondoForm({ plans }: { plans: Plan[] }) {
           </div>
 
           <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-xs text-slate-700">
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 name="assignSelfAsSindico"
                 defaultChecked
-                className="h-4 w-4 accent-teal-700"
+                className="h-4 w-4 accent-teal-600 dark:accent-teal-400"
               />
               <span>Vincular minha conta como <strong>Síndico</strong> deste condomínio</span>
             </label>

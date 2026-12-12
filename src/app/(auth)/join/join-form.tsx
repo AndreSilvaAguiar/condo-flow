@@ -46,7 +46,7 @@ export function JoinCondoForm({
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="text-center">
-        <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 text-white">
+        <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/20">
           <Building2 className="h-6 w-6" />
         </div>
         <CardTitle className="text-xl">Solicitar acesso ao condomínio</CardTitle>
@@ -56,7 +56,7 @@ export function JoinCondoForm({
       </CardHeader>
       <CardContent className="space-y-5">
         {!isAuthenticated && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
             Para enviar a solicitação, primeiro{" "}
             <Link
               href={`/login?next=${encodeURIComponent(joinCode ? `/join?code=${joinCode}` : "/join")}`}
@@ -89,25 +89,25 @@ export function JoinCondoForm({
               {isLookingUp ? "Buscando..." : "Buscar"}
             </Button>
           </div>
-          {lookupError && <p className="text-xs text-red-600">{lookupError}</p>}
+          {lookupError && <p className="text-xs text-red-600 dark:text-red-400">{lookupError}</p>}
         </div>
 
         {foundCondo && (
-          <form action={formAction} className="space-y-4 border-t border-slate-200 pt-4">
+          <form action={formAction} className="space-y-4 border-t border-slate-200 pt-4 dark:border-white/10">
             <input type="hidden" name="joinCode" value={joinCode} />
 
-            <div className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
+            <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
               Condomínio encontrado: <strong>{foundCondo.condo.name}</strong>
             </div>
 
             {state.error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                 {state.error}
               </div>
             )}
 
             {foundCondo.units.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 Este condomínio ainda não possui unidades cadastradas. Entre em contato com o síndico.
               </p>
             ) : (
@@ -143,8 +143,8 @@ export function JoinCondoForm({
           </form>
         )}
 
-        <div className="text-center text-sm text-slate-600">
-          <Link href="/select-context" className="font-medium text-teal-700 hover:underline">
+        <div className="text-center text-sm text-slate-600 dark:text-slate-400">
+          <Link href="/select-context" className="font-medium text-teal-700 hover:underline dark:text-teal-400">
             Voltar para meus condomínios
           </Link>
         </div>

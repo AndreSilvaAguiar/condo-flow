@@ -60,6 +60,7 @@ import {
 } from "@/lib/client-image";
 import { cn, formatDateTimeBR } from "@/lib/utils";
 import { CONDO_STATUS_LABELS, type CondoStatus } from "@/types/domain";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -273,11 +274,11 @@ function ProviderWorkOrderRow({
           onSelect();
         }
       }}
-      className="group flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-teal-400 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:flex-row sm:items-center"
+      className="group flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 sm:flex-row sm:items-center dark:border-white/10 dark:bg-[#131A26] dark:hover:border-teal-400/60"
     >
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+          <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:bg-white/10 dark:text-teal-300">
             {wo.code}
           </code>
           <Badge variant={statusBadgeVariant(wo.status)}>
@@ -319,26 +320,26 @@ function ProviderWorkOrderRow({
           )}
         </div>
 
-        <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-teal-800">
+        <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-teal-700 dark:text-slate-50 dark:group-hover:text-teal-300">
           {wo.title}
         </h3>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
           {wo.location && (
             <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3 w-3 text-slate-400" />
+              <MapPin className="h-3 w-3 text-slate-400 dark:text-slate-500" />
               {wo.location}
             </span>
           )}
           {wo.scheduledFor && (
-            <span className="inline-flex items-center gap-1 font-medium text-teal-800">
+            <span className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-400">
               <Calendar className="h-3 w-3" />
               Agendada: {formatDateTimeBR(wo.scheduledFor)}
             </span>
           )}
           {wo.dueDate && (
             <span className="inline-flex items-center gap-1">
-              <Clock className="h-3 w-3 text-slate-400" />
+              <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
               Prazo: {formatDateBR(wo.dueDate)}
             </span>
           )}
@@ -743,9 +744,9 @@ function ManageProviderWorkOrderModal({
   return (
     <div className="space-y-5">
       {/* Resumo Técnico da OS (ZERO dados comerciais ou orçamentos concorrentes) */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-[#0F1623]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <code className="rounded bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 ring-1 ring-slate-200">
+          <code className="rounded bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 ring-1 ring-slate-200 dark:bg-white/10 dark:text-teal-300 dark:ring-white/10">
             {wo.code}
           </code>
           <Badge variant={statusBadgeVariant(wo.status)}>
@@ -763,39 +764,45 @@ function ManageProviderWorkOrderModal({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80">
-            <p className="text-[11px] text-slate-400">Local do serviço</p>
-            <p className="font-medium text-slate-800">{wo.location || "Não informado"}</p>
+        <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 sm:grid-cols-2 lg:grid-cols-4 dark:text-slate-300">
+          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80 dark:bg-[#131A26] dark:ring-white/10">
+            <p className="text-[11px] text-slate-400 dark:text-slate-400">Local do serviço</p>
+            <p className="font-medium text-slate-800 dark:text-slate-100">
+              {wo.location || "Não informado"}
+            </p>
           </div>
-          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80">
-            <p className="text-[11px] text-slate-400">Prazo desejado</p>
-            <p className="font-medium text-slate-800">{formatDateBR(wo.dueDate)}</p>
+          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80 dark:bg-[#131A26] dark:ring-white/10">
+            <p className="text-[11px] text-slate-400 dark:text-slate-400">Prazo desejado</p>
+            <p className="font-medium text-slate-800 dark:text-slate-100">
+              {formatDateBR(wo.dueDate)}
+            </p>
           </div>
-          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80">
-            <p className="text-[11px] text-slate-400">Agendamento</p>
-            <p className="font-medium text-teal-800">
+          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80 dark:bg-[#131A26] dark:ring-white/10">
+            <p className="text-[11px] text-slate-400 dark:text-slate-400">Agendamento</p>
+            <p className="font-medium text-teal-700 dark:text-teal-400">
               {wo.scheduledFor ? formatDateTimeBR(wo.scheduledFor) : "Ainda não agendado"}
             </p>
           </div>
-          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80">
-            <p className="text-[11px] text-slate-400">Sua empresa vinculada</p>
-            <p className="truncate font-medium text-slate-800">{wo.myCompanyName}</p>
+          <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/80 dark:bg-[#131A26] dark:ring-white/10">
+            <p className="text-[11px] text-slate-400 dark:text-slate-400">Sua empresa vinculada</p>
+            <p className="truncate font-medium text-slate-800 dark:text-slate-100">
+              {wo.myCompanyName}
+            </p>
           </div>
         </div>
 
-        <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200/80">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200/80 dark:bg-[#131A26] dark:ring-white/10">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-400">
             Escopo técnico
           </p>
-          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
             {wo.description}
           </p>
         </div>
 
         {wo.beforePhotos.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Fotos iniciais / Antes ({wo.beforePhotos.length})
             </p>
             <div className="flex flex-wrap gap-2">
@@ -805,7 +812,7 @@ function ManageProviderWorkOrderModal({
                   href={buildSignedFileUrl("condo-work-orders", p.path)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-teal-500 hover:text-teal-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-teal-500 hover:text-teal-800 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-200 dark:hover:border-teal-400 dark:hover:text-teal-300"
                 >
                   <Paperclip className="h-3.5 w-3.5 text-slate-400" />
                   <span className="max-w-[180px] truncate">{p.name}</span>
@@ -817,16 +824,16 @@ function ManageProviderWorkOrderModal({
       </div>
 
       {/* Sub-abas da OS */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-white/10">
         {showQuoteTab && (
           <button
             type="button"
             onClick={() => setActiveTab("quote")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
               activeTab === "quote"
-                ? "bg-teal-700 text-white shadow-xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-teal-600 text-white shadow-xs dark:bg-teal-500 dark:text-slate-950"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/10"
             )}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -835,7 +842,9 @@ function ManageProviderWorkOrderModal({
               <span
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-[10px]",
-                  activeTab === "quote" ? "bg-teal-600 text-white" : "bg-white text-teal-800"
+                  activeTab === "quote"
+                    ? "bg-teal-700 text-white dark:bg-slate-950/20 dark:text-slate-950"
+                    : "bg-white text-teal-800 dark:bg-white/10 dark:text-teal-300"
                 )}
               >
                 {myQuote.isSelected ? "Escolhido" : "Enviado"}
@@ -849,10 +858,10 @@ function ManageProviderWorkOrderModal({
             type="button"
             onClick={() => setActiveTab("progress")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
               activeTab === "progress"
-                ? "bg-teal-700 text-white shadow-xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-teal-600 text-white shadow-xs dark:bg-teal-500 dark:text-slate-950"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/10"
             )}
           >
             <Calendar className="h-3.5 w-3.5" />
@@ -861,7 +870,9 @@ function ManageProviderWorkOrderModal({
               <span
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-[10px]",
-                  activeTab === "progress" ? "bg-teal-600 text-white" : "bg-white text-slate-700"
+                  activeTab === "progress"
+                    ? "bg-teal-700 text-white dark:bg-slate-950/20 dark:text-slate-950"
+                    : "bg-white text-slate-700 dark:bg-white/10 dark:text-slate-200"
                 )}
               >
                 {updates.length}
@@ -875,10 +886,10 @@ function ManageProviderWorkOrderModal({
             type="button"
             onClick={() => setActiveTab("complete")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition",
               activeTab === "complete"
-                ? "bg-teal-700 text-white shadow-xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-teal-600 text-white shadow-xs dark:bg-teal-500 dark:text-slate-950"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/10"
             )}
           >
             <Camera className="h-3.5 w-3.5" />
@@ -891,12 +902,12 @@ function ManageProviderWorkOrderModal({
       {activeTab === "quote" && showQuoteTab && (
         <div className="space-y-4">
           {quoteState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {quoteState.error}
             </div>
           )}
           {quoteState.success && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               {quoteState.success}
             </div>
           )}
@@ -906,14 +917,14 @@ function ManageProviderWorkOrderModal({
               className={cn(
                 "space-y-3 rounded-xl border p-4",
                 myQuote.isSelected
-                  ? "border-emerald-300 bg-emerald-50/60"
-                  : "border-slate-200 bg-white"
+                  ? "border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/30 dark:bg-emerald-500/10"
+                  : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F1623]"
               )}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                       Seu orçamento enviado
                     </p>
                     {myQuote.isSelected ? (
@@ -925,10 +936,10 @@ function ManageProviderWorkOrderModal({
                       <Badge variant="default">Aguardando análise do síndico</Badge>
                     )}
                   </div>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
+                  <p className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-50">
                     {formatCentsBRL(myQuote.amountCents)}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Enviado em {formatDateTimeBR(myQuote.createdAt)} • Empresa:{" "}
                     {myQuote.supplierName}
                   </p>
@@ -954,7 +965,7 @@ function ManageProviderWorkOrderModal({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                        className="text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
                         onClick={() => setConfirmDeleteQuote(true)}
                         disabled={deleteQuotePending || quotePending}
                       >
@@ -962,8 +973,10 @@ function ManageProviderWorkOrderModal({
                         Excluir
                       </Button>
                     ) : (
-                      <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1">
-                        <span className="text-xs font-medium text-red-700">Remover?</span>
+                      <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 dark:border-red-500/30 dark:bg-red-500/15">
+                        <span className="text-xs font-medium text-red-700 dark:text-red-300">
+                          Remover?
+                        </span>
                         <Button
                           type="button"
                           size="sm"
@@ -995,7 +1008,7 @@ function ManageProviderWorkOrderModal({
                   href={buildSignedFileUrl("condo-work-orders", myQuote.filePath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-teal-800 transition hover:border-teal-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-teal-800 transition hover:border-teal-500 dark:border-white/10 dark:bg-[#131A26] dark:text-teal-300 dark:hover:border-teal-400"
                 >
                   <Paperclip className="h-3.5 w-3.5" />
                   <span className="max-w-[220px] truncate">{myQuote.fileName}</span>
@@ -1006,14 +1019,16 @@ function ManageProviderWorkOrderModal({
               </div>
 
               {myQuote.notes && (
-                <div className="rounded-lg bg-white/90 p-3 text-xs text-slate-700 ring-1 ring-slate-200/70">
-                  <p className="font-semibold text-slate-600">Observações enviadas:</p>
+                <div className="rounded-lg bg-white/90 p-3 text-xs text-slate-700 ring-1 ring-slate-200/70 dark:bg-[#131A26] dark:text-slate-300 dark:ring-white/10">
+                  <p className="font-semibold text-slate-600 dark:text-slate-300">
+                    Observações enviadas:
+                  </p>
                   <p className="mt-1 whitespace-pre-line">{myQuote.notes}</p>
                 </div>
               )}
 
               {wo.status !== "open" && !myQuote.isSelected && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Esta OS não está mais Em Aberto, portanto o orçamento não pode mais ser alterado.
                 </p>
               )}
@@ -1021,7 +1036,7 @@ function ManageProviderWorkOrderModal({
           )}
 
           {!wo.isWritable && wo.status === "open" && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               Este condomínio está temporariamente suspenso. O envio ou edição de orçamentos está
               bloqueado no momento.
             </div>
@@ -1030,16 +1045,21 @@ function ManageProviderWorkOrderModal({
           {canEditOwnQuote && (!myQuote || editingQuote) && (
             <form
               onSubmit={handleSubmitQuote}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+              className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0F1623]"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                     {myQuote ? "Atualizar meu orçamento" : "Enviar orçamento para esta OS"}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Seu orçamento será encaminhado diretamente ao síndico de{" "}
-                    <strong>{wo.condoName}</strong> em nome de <strong>{wo.myCompanyName}</strong>.
+                    <strong className="text-slate-700 dark:text-slate-200">{wo.condoName}</strong> em
+                    nome de{" "}
+                    <strong className="text-slate-700 dark:text-slate-200">
+                      {wo.myCompanyName}
+                    </strong>
+                    .
                   </p>
                 </div>
                 {myQuote && (
@@ -1087,7 +1107,7 @@ function ManageProviderWorkOrderModal({
                     className="h-auto py-2"
                   />
                   {quoteFile && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-200">
                       <Paperclip className="h-3 w-3 text-slate-400" />
                       <span className="max-w-[180px] truncate">{quoteFile.name}</span>
                       <span className="text-[11px] text-slate-400">
@@ -1100,7 +1120,7 @@ function ManageProviderWorkOrderModal({
                           setQuoteFile(null);
                           setQuoteFileKey((k) => k + 1);
                         }}
-                        className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                        className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1143,7 +1163,7 @@ function ManageProviderWorkOrderModal({
       {activeTab === "progress" && showAssignedTabs && (
         <div className="space-y-5">
           {!wo.isWritable && wo.status !== "completed" && wo.status !== "canceled" && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               Este condomínio está temporariamente suspenso. Agendamentos e novas atualizações estão
               bloqueados no momento.
             </div>
@@ -1154,22 +1174,22 @@ function ManageProviderWorkOrderModal({
               {/* Agendamento */}
               <form
                 onSubmit={handleUpdateSchedule}
-                className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+                className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0F1623]"
               >
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-teal-700" />
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <Calendar className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                     Data e hora agendada
                   </h3>
                 </div>
 
                 {scheduleState.error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                     {scheduleState.error}
                   </div>
                 )}
                 {scheduleState.success && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     {scheduleState.success}
                   </div>
                 )}
@@ -1208,22 +1228,22 @@ function ManageProviderWorkOrderModal({
               {/* Registro de Andamento */}
               <form
                 onSubmit={handleAddProgressUpdate}
-                className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+                className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0F1623]"
               >
                 <div className="flex items-center gap-2">
-                  <MessageSquarePlus className="h-4 w-4 text-teal-700" />
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <MessageSquarePlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                     Registrar atualização de andamento
                   </h3>
                 </div>
 
                 {progressState.error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                     {progressState.error}
                   </div>
                 )}
                 {progressState.success && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     {progressState.success}
                   </div>
                 )}
@@ -1261,7 +1281,7 @@ function ManageProviderWorkOrderModal({
                       {progressFiles.map((file, idx) => (
                         <span
                           key={`${file.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-200"
                         >
                           <Paperclip className="h-3 w-3 text-slate-400" />
                           <span className="max-w-[140px] truncate">{file.name}</span>
@@ -1274,7 +1294,7 @@ function ManageProviderWorkOrderModal({
                             onClick={() =>
                               setProgressFiles((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -1295,7 +1315,7 @@ function ManageProviderWorkOrderModal({
           {/* Linha do tempo */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                 Histórico de atualizações
               </h3>
               <Button
@@ -1315,25 +1335,25 @@ function ManageProviderWorkOrderModal({
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5"
+                    className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#0F1623]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="h-3.5 w-36 animate-pulse rounded bg-slate-200" />
-                      <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+                      <div className="h-3.5 w-36 animate-pulse rounded bg-slate-200/80 dark:bg-white/10" />
+                      <div className="h-3 w-24 animate-pulse rounded bg-slate-200/80 dark:bg-white/10" />
                     </div>
-                    <div className="h-4 w-4/5 animate-pulse rounded bg-slate-200" />
+                    <div className="h-4 w-4/5 animate-pulse rounded bg-slate-200/80 dark:bg-white/10" />
                   </div>
                 ))}
               </div>
             ) : detailsError ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                 <span>{detailsError}</span>
                 <Button type="button" size="sm" variant="outline" onClick={() => void loadDetails()}>
                   Tentar novamente
                 </Button>
               </div>
             ) : updates.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-400">
                 Nenhuma atualização registrada nesta ordem de serviço ainda.
               </div>
             ) : (
@@ -1344,13 +1364,15 @@ function ManageProviderWorkOrderModal({
                     className={cn(
                       "space-y-2 rounded-xl border p-3.5",
                       upd.isOwnUpdate
-                        ? "border-teal-200 bg-teal-50/40"
-                        : "border-slate-200 bg-white"
+                        ? "border-teal-200 bg-teal-50/40 dark:border-teal-500/30 dark:bg-teal-500/10"
+                        : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F1623]"
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-slate-900">{upd.authorName}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {upd.authorName}
+                        </span>
                         {upd.isOwnUpdate && <Badge variant="default">Você</Badge>}
                         {upd.newStatus && upd.newStatus !== upd.previousStatus && (
                           <Badge variant={statusBadgeVariant(upd.newStatus)}>
@@ -1358,10 +1380,14 @@ function ManageProviderWorkOrderModal({
                           </Badge>
                         )}
                       </div>
-                      <span className="text-slate-400">{formatDateTimeBR(upd.createdAt)}</span>
+                      <span className="text-slate-400 dark:text-slate-500">
+                        {formatDateTimeBR(upd.createdAt)}
+                      </span>
                     </div>
 
-                    <p className="whitespace-pre-line text-sm text-slate-700">{upd.note}</p>
+                    <p className="whitespace-pre-line text-sm text-slate-700 dark:text-slate-300">
+                      {upd.note}
+                    </p>
 
                     {upd.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1371,7 +1397,7 @@ function ManageProviderWorkOrderModal({
                             href={buildSignedFileUrl("condo-work-orders", att.path)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:border-teal-500"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:border-teal-500 dark:border-white/10 dark:bg-[#131A26] dark:text-teal-300 dark:hover:border-teal-400"
                           >
                             <Paperclip className="h-3 w-3" />
                             <span className="max-w-[180px] truncate">{att.name}</span>
@@ -1391,30 +1417,34 @@ function ManageProviderWorkOrderModal({
       {activeTab === "complete" && showAssignedTabs && (
         <div className="space-y-4">
           {wo.status === "completed" ? (
-            <div className="space-y-4 rounded-xl border border-emerald-300 bg-emerald-50/60 p-5">
-              <div className="flex items-start gap-2.5 text-emerald-800">
+            <div className="space-y-4 rounded-xl border border-emerald-300 bg-emerald-50/60 p-5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <div className="flex items-start gap-2.5 text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
                 <div>
                   <h3 className="text-base font-bold">Ordem de Serviço Finalizada</h3>
-                  <p className="text-xs text-emerald-900/80">
+                  <p className="text-xs text-emerald-900/80 dark:text-emerald-200/80">
                     Registro concluído e disponibilizado ao síndico do condomínio.
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 text-sm text-slate-800 sm:grid-cols-3">
-                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200">
-                  <p className="text-[11px] font-medium text-emerald-800">Empresa / Prestador</p>
+              <div className="grid grid-cols-1 gap-2.5 text-sm text-slate-800 sm:grid-cols-3 dark:text-slate-100">
+                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200 dark:bg-[#0F1623] dark:ring-emerald-500/25">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                    Empresa / Prestador
+                  </p>
                   <p className="mt-0.5 font-semibold">{wo.myCompanyName}</p>
                 </div>
-                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200">
-                  <p className="text-[11px] font-medium text-emerald-800">
+                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200 dark:bg-[#0F1623] dark:ring-emerald-500/25">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
                     Funcionário que atendeu
                   </p>
                   <p className="mt-0.5 font-semibold">{wo.providerCompletedByName || "—"}</p>
                 </div>
-                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200">
-                  <p className="text-[11px] font-medium text-emerald-800">Data do registro</p>
+                <div className="rounded-lg bg-white/90 p-3 ring-1 ring-emerald-200 dark:bg-[#0F1623] dark:ring-emerald-500/25">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                    Data do registro
+                  </p>
                   <p className="mt-0.5 font-semibold">
                     {formatDateTimeBR(wo.providerRecordedAt || wo.completedAt)}
                   </p>
@@ -1423,10 +1453,10 @@ function ManageProviderWorkOrderModal({
 
               {wo.providerCompletionNotes && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900 dark:text-emerald-300">
                     Descrição do serviço realizado
                   </p>
-                  <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-3 text-sm text-slate-700 ring-1 ring-emerald-200">
+                  <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-3 text-sm text-slate-700 ring-1 ring-emerald-200 dark:bg-[#0F1623] dark:text-slate-200 dark:ring-emerald-500/25">
                     {wo.providerCompletionNotes}
                   </p>
                 </div>
@@ -1435,7 +1465,7 @@ function ManageProviderWorkOrderModal({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {wo.beforePhotos.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-xs font-semibold uppercase text-emerald-800">
+                    <p className="text-xs font-semibold uppercase text-emerald-800 dark:text-emerald-300">
                       Fotos de Antes ({wo.beforePhotos.length})
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1445,7 +1475,7 @@ function ManageProviderWorkOrderModal({
                           href={buildSignedFileUrl("condo-work-orders", p.path)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:border-emerald-400"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:border-emerald-400 dark:border-emerald-500/30 dark:bg-[#0F1623] dark:text-emerald-300"
                         >
                           <Paperclip className="h-3.5 w-3.5" />
                           <span className="max-w-[160px] truncate">{p.name}</span>
@@ -1457,7 +1487,7 @@ function ManageProviderWorkOrderModal({
 
                 {wo.afterPhotos.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-xs font-semibold uppercase text-emerald-800">
+                    <p className="text-xs font-semibold uppercase text-emerald-800 dark:text-emerald-300">
                       Fotos de Depois ({wo.afterPhotos.length})
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1467,7 +1497,7 @@ function ManageProviderWorkOrderModal({
                           href={buildSignedFileUrl("condo-work-orders", p.path)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:border-emerald-400"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:border-emerald-400 dark:border-emerald-500/30 dark:bg-[#0F1623] dark:text-emerald-300"
                         >
                           <Paperclip className="h-3.5 w-3.5" />
                           <span className="max-w-[160px] truncate">{p.name}</span>
@@ -1479,46 +1509,46 @@ function ManageProviderWorkOrderModal({
               </div>
             </div>
           ) : wo.status === "open" || wo.status === "offered" || wo.status === "declined" ? (
-            <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-900">
+            <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-sm text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
               <p className="font-semibold">Aguardando liberação do síndico para execução</p>
-              <p className="mt-1 text-xs leading-relaxed text-teal-800">
+              <p className="mt-1 text-xs leading-relaxed text-teal-800 dark:text-teal-300/90">
                 Assim que o síndico aprovar os orçamentos (ou registrar a dispensa) e mover esta OS
                 para <strong>Em Execução</strong>, o formulário de finalização com fotos de{" "}
                 <strong>Antes</strong> e <strong>Depois</strong> será liberado aqui.
               </p>
             </div>
           ) : wo.status === "canceled" ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               Esta Ordem de Serviço foi cancelada e não pode ser finalizada.
             </div>
           ) : !wo.isWritable ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               Este condomínio está temporariamente suspenso. A finalização está bloqueada no
               momento.
             </div>
           ) : canFinalizeNow ? (
             <form
               onSubmit={handleCompleteWorkOrder}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+              className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0F1623]"
             >
               <div>
-                <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                  <Camera className="h-5 w-5 text-teal-700" />
+                <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-50">
+                  <Camera className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                   Finalizar Ordem de Serviço
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Anexe foto(s) de <strong>Antes</strong> e <strong>Depois</strong>, informe quem
                   realizou o atendimento e descreva o serviço executado.
                 </p>
               </div>
 
               {completeState.error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                   {completeState.error}
                 </div>
               )}
               {completeState.success && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                   {completeState.success}
                 </div>
               )}
@@ -1529,7 +1559,7 @@ function ManageProviderWorkOrderModal({
                   className="flex items-center justify-between gap-2"
                 >
                   <span>Empresa / Prestador designado</span>
-                  <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                     <Lock className="h-3 w-3" />
                     Definido na OS
                   </span>
@@ -1540,7 +1570,7 @@ function ManageProviderWorkOrderModal({
                   readOnly
                   aria-readonly="true"
                   tabIndex={-1}
-                  className="h-11 cursor-not-allowed bg-slate-100 font-medium text-slate-700"
+                  className="h-11 cursor-not-allowed bg-slate-100 font-medium text-slate-700 dark:bg-white/5 dark:text-slate-300"
                 />
               </div>
 
@@ -1577,11 +1607,11 @@ function ManageProviderWorkOrderModal({
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#131A26]">
                   <Label htmlFor="provider-before-photos" className="mb-0">
                     Foto(s) de ANTES * (até 3 imagens)
                   </Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Tire foto com a câmera do celular ou escolha da galeria.
                   </p>
                   <Input
@@ -1592,14 +1622,14 @@ function ManageProviderWorkOrderModal({
                     multiple
                     disabled={completePending}
                     onChange={(e) => handlePickMultiFiles(setBeforeFiles, e, 3)}
-                    className="h-auto bg-white py-2.5"
+                    className="h-auto bg-white py-2.5 dark:bg-[#0F1623]"
                   />
                   {beforeFiles.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {beforeFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-200"
                         >
                           <Paperclip className="h-3 w-3 text-slate-400" />
                           <span className="max-w-[140px] truncate">{f.name}</span>
@@ -1612,7 +1642,7 @@ function ManageProviderWorkOrderModal({
                             onClick={() =>
                               setBeforeFiles((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -1622,11 +1652,11 @@ function ManageProviderWorkOrderModal({
                   )}
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#131A26]">
                   <Label htmlFor="provider-after-photos" className="mb-0">
                     Foto(s) de DEPOIS * (até 3 imagens)
                   </Label>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Registre o resultado concluído do serviço executado.
                   </p>
                   <Input
@@ -1637,14 +1667,14 @@ function ManageProviderWorkOrderModal({
                     multiple
                     disabled={completePending}
                     onChange={(e) => handlePickMultiFiles(setAfterFiles, e, 3)}
-                    className="h-auto bg-white py-2.5"
+                    className="h-auto bg-white py-2.5 dark:bg-[#0F1623]"
                   />
                   {afterFiles.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {afterFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-200"
                         >
                           <Paperclip className="h-3 w-3 text-slate-400" />
                           <span className="max-w-[140px] truncate">{f.name}</span>
@@ -1657,7 +1687,7 @@ function ManageProviderWorkOrderModal({
                             onClick={() =>
                               setAfterFiles((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+                            className="rounded p-0.5 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-500/20"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -1869,19 +1899,19 @@ export function ProviderWorkspace({
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 md:px-6 md:py-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        {/* Cabeçalho */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+    <main className="min-h-screen bg-slate-100 pb-12 dark:bg-[#0B0F17]">
+      {/* Cabeçalho Navy (sem badge de quantidade de condomínios) */}
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0F172A] text-slate-100">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 md:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
               <Wrench className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-400">
                 {BRAND.name} • {userName}
               </p>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-lg font-bold tracking-tight text-white md:text-xl">
                 Portal do Prestador
               </h1>
             </div>
@@ -1889,30 +1919,40 @@ export function ProviderWorkspace({
 
           <div className="flex flex-wrap items-center gap-2">
             {hasOtherContexts && (
-              <Link href="/select-context" prefetch={false}>
-                <Button variant="outline" size="sm">
-                  <ArrowLeftRight className="h-4 w-4" />
-                  Trocar perfil
-                </Button>
+              <Link
+                href="/select-context"
+                prefetch={false}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10"
+              >
+                <ArrowLeftRight className="h-4 w-4 text-slate-300" />
+                Trocar perfil
               </Link>
             )}
             <form action={logoutAction}>
-              <Button variant="ghost" size="sm" type="submit">
+              <button
+                type="submit"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              >
                 <LogOut className="h-4 w-4" />
                 Sair
-              </Button>
+              </button>
             </form>
+            <ThemeToggle variant="navy" />
           </div>
-        </header>
+        </div>
+      </header>
 
+      <div className="mx-auto max-w-6xl space-y-6 px-4 pt-6 md:px-6 md:pt-8">
         {/* Card de Condomínios Vinculados — clicar exibe as OS em aberto do condomínio */}
         <Card>
           <CardContent className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-teal-700" />
-                <h2 className="text-sm font-semibold text-slate-900">Condomínios vinculados</h2>
-                <span className="text-xs text-slate-500">
+                <Building2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  Condomínios vinculados
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   • clique em um condomínio para ver as OS em aberto
                 </span>
               </div>
@@ -1920,7 +1960,7 @@ export function ProviderWorkspace({
                 <button
                   type="button"
                   onClick={() => setCondoFilter("all")}
-                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
                 >
                   Filtrando: {selectedCondoCard.condoName}
                   <X className="h-3 w-3" />
@@ -1937,14 +1977,16 @@ export function ProviderWorkspace({
                     type="button"
                     onClick={() => handleCondoCardClick(condo.condominiumId)}
                     className={cn(
-                      "flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition hover:border-teal-400 hover:shadow-xs",
+                      "flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition hover:border-teal-400 hover:shadow-xs dark:hover:border-teal-400/60",
                       isSelected
-                        ? "border-teal-600 bg-teal-50/50 ring-1 ring-teal-600"
-                        : "border-slate-200 bg-white"
+                        ? "border-teal-600 bg-teal-50/50 ring-1 ring-teal-600 dark:border-teal-400 dark:bg-teal-500/10 dark:ring-teal-400/50"
+                        : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F1623]"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900">{condo.condoName}</p>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                        {condo.condoName}
+                      </p>
                       <Badge variant={condoStatusBadgeVariant(condo.condoStatus)}>
                         {CONDO_STATUS_LABELS[condo.condoStatus]}
                       </Badge>
@@ -1957,7 +1999,7 @@ export function ProviderWorkspace({
                           </Badge>
                         ))}
                       </div>
-                      <span className="font-medium text-teal-700">
+                      <span className="font-medium text-teal-700 dark:text-teal-400">
                         {condo.availableCount}{" "}
                         {condo.availableCount === 1 ? "OS em aberto" : "OS em aberto"}
                       </span>
@@ -1975,10 +2017,10 @@ export function ProviderWorkspace({
             type="button"
             onClick={() => setActiveTab("mine")}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
+              "inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
               activeTab === "mine"
-                ? "bg-teal-700 text-white shadow-xs"
-                : "border border-slate-200 bg-white text-slate-700 hover:border-teal-400"
+                ? "bg-teal-600 text-white shadow-sm dark:bg-teal-500 dark:text-slate-950"
+                : "border border-slate-200/90 bg-white text-slate-700 hover:border-teal-400 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-300 dark:hover:border-teal-400/60"
             )}
           >
             <ClipboardList className="h-4 w-4" />
@@ -1986,7 +2028,9 @@ export function ProviderWorkspace({
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs",
-                activeTab === "mine" ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-700"
+                activeTab === "mine"
+                  ? "bg-teal-700 text-white dark:bg-slate-950/20 dark:text-slate-950"
+                  : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
               )}
             >
               {kpiCounts.mineTotal}
@@ -1997,10 +2041,10 @@ export function ProviderWorkspace({
             type="button"
             onClick={() => setActiveTab("available")}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
+              "inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
               activeTab === "available"
-                ? "bg-teal-700 text-white shadow-xs"
-                : "border border-slate-200 bg-white text-slate-700 hover:border-teal-400"
+                ? "bg-teal-600 text-white shadow-sm dark:bg-teal-500 dark:text-slate-950"
+                : "border border-slate-200/90 bg-white text-slate-700 hover:border-teal-400 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-300 dark:hover:border-teal-400/60"
             )}
           >
             <FileSpreadsheet className="h-4 w-4" />
@@ -2009,8 +2053,8 @@ export function ProviderWorkspace({
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs",
                 activeTab === "available"
-                  ? "bg-teal-600 text-white"
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-teal-700 text-white dark:bg-slate-950/20 dark:text-slate-950"
+                  : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
               )}
             >
               {kpiCounts.available}
@@ -2070,7 +2114,7 @@ export function ProviderWorkspace({
         {hasMultipleCondos && condoFilter === "all" ? (
           groupedByCondo.length === 0 ? (
             <Card>
-              <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+              <CardContent className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 {activeTab === "available"
                   ? "Nenhuma OS disponível encontrada para sua especialidade com os filtros atuais."
                   : "Nenhuma ordem de serviço encontrada com os filtros selecionados."}
@@ -2080,14 +2124,16 @@ export function ProviderWorkspace({
             <div className="space-y-6">
               {groupedByCondo.map(({ condo, orders }) => (
                 <section key={condo.condominiumId} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#131A26]">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
                         <Building2 className="h-4 w-4" />
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h2 className="text-base font-bold text-slate-900">{condo.condoName}</h2>
+                          <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                            {condo.condoName}
+                          </h2>
                           {condo.specialties.map((spec) => (
                             <Badge key={spec} variant="secondary">
                               {WORK_ORDER_CATEGORY_LABELS[spec] ?? spec}
@@ -2097,7 +2143,7 @@ export function ProviderWorkspace({
                             {CONDO_STATUS_LABELS[condo.condoStatus]}
                           </Badge>
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {orders.length}{" "}
                           {orders.length === 1 ? "ordem de serviço" : "ordens de serviço"} nesta
                           visualização
@@ -2107,7 +2153,7 @@ export function ProviderWorkspace({
                   </div>
 
                   {orders.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#131A26]/60 dark:text-slate-400">
                       {activeTab === "available"
                         ? "Nenhuma OS disponível para orçamento neste condomínio no momento."
                         : "Nenhuma ordem de serviço sua neste condomínio ainda."}
@@ -2130,7 +2176,7 @@ export function ProviderWorkspace({
           )
         ) : filteredOrders.length === 0 ? (
           <Card>
-            <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+            <CardContent className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
               {activeTab === "available"
                 ? "Nenhuma OS aberta disponível para a sua especialidade no momento."
                 : "Nenhuma ordem de serviço encontrada com os filtros selecionados."}

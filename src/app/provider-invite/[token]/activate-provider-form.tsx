@@ -124,14 +124,14 @@ export function ActivateProviderForm({
   if (mode === "signed_in_mismatch") {
     return (
       <div className="space-y-4">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           Você está conectado como <strong>{signedInEmail}</strong>, mas este convite foi enviado
           para <strong>{inviteEmail}</strong>. Saia da conta atual para ativar ou entrar com o
           e-mail convidado.
         </div>
 
         {state.error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             {state.error}
           </div>
         )}
@@ -154,11 +154,11 @@ export function ActivateProviderForm({
     return (
       <div className="space-y-4">
         {state.error ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
             {state.error}
           </div>
         ) : (
-          <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
+          <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
             Encontramos uma conta {BRAND.name} já cadastrada para{" "}
             <strong>{inviteEmail}</strong>. Faça login com sua senha atual para concluir o vínculo
             ao Portal do Prestador.
@@ -179,12 +179,12 @@ export function ActivateProviderForm({
     return (
       <form onSubmit={handleActivateSubmit} className="space-y-4">
         {state.error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             {state.error}
           </div>
         )}
 
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
           Você já está logado com o e-mail <strong>{inviteEmail}</strong>. Clique abaixo para
           ativar seu acesso ao Portal do Prestador.
         </div>
@@ -200,7 +200,7 @@ export function ActivateProviderForm({
   return (
     <form onSubmit={handleActivateSubmit} className="space-y-4">
       {state.error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           {state.error}
         </div>
       )}
@@ -213,7 +213,7 @@ export function ActivateProviderForm({
           value={inviteEmail}
           readOnly
           disabled
-          className="bg-slate-100 text-slate-600"
+          className="bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400"
         />
       </div>
 
@@ -265,7 +265,7 @@ export function ActivateProviderForm({
         />
       </div>
 
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-300">
         <input
           type="checkbox"
           name="acceptTerms"
@@ -273,7 +273,7 @@ export function ActivateProviderForm({
           onChange={(e) => setAcceptTerms(e.target.checked)}
           required
           disabled={pending}
-          className="mt-0.5 h-4 w-4 accent-teal-700"
+          className="mt-0.5 h-4 w-4 accent-teal-600 dark:accent-teal-400"
         />
         <span>
           Li e concordo com os <strong>Termos de Uso</strong> e a{" "}
@@ -288,9 +288,9 @@ export function ActivateProviderForm({
         {pending ? "Ativando portal..." : "Ativar conta e acessar o portal"}
       </Button>
 
-      <div className="pt-1 text-center text-xs text-slate-600">
+      <div className="pt-1 text-center text-xs text-slate-600 dark:text-slate-400">
         Já possui conta no {BRAND.name}?{" "}
-        <Link href={loginUrl} className="font-medium text-teal-700 hover:underline">
+        <Link href={loginUrl} className="font-medium text-teal-700 hover:underline dark:text-teal-400">
           Entrar com minha senha
         </Link>
       </div>

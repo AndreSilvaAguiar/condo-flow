@@ -138,7 +138,7 @@ function UnitFormModalContent({
       {mode === "edit" && unit && <input type="hidden" name="unitId" value={unit.id} />}
 
       {state.error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           {state.error}
         </div>
       )}
@@ -200,8 +200,8 @@ function UnitFormModalContent({
         </div>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-[#0F1623]">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Proprietário
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -253,7 +253,7 @@ function UnitFormModalContent({
         radioGroupName={mode === "edit" && unit ? `modal-resp-${unit.id}` : "modal-resp-create"}
       />
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
@@ -350,9 +350,16 @@ export function UnitsWorkspace({
       {/* Header limpo com ações sob demanda */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Unidades</h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            <strong>{units.length}</strong> de <strong>{maxUnits}</strong> unidades cadastradas
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            Unidades
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              {units.length}
+            </strong>{" "}
+            de{" "}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">{maxUnits}</strong>{" "}
+            unidades cadastradas
           </p>
         </div>
 
@@ -398,7 +405,7 @@ export function UnitsWorkspace({
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 p-4">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -443,13 +450,13 @@ export function UnitsWorkspace({
         <CardContent className="p-0">
           {filteredUnits.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-              <Building2 className="mb-3 h-10 w-10 text-slate-300" />
-              <p className="text-sm font-medium text-slate-800">
+              <Building2 className="mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" />
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                 {units.length === 0
                   ? "Nenhuma unidade cadastrada ainda"
                   : "Nenhuma unidade encontrada para este filtro"}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {units.length === 0
                   ? 'Clique em "Nova unidade" ou "Importar CSV" no topo para começar.'
                   : "Tente limpar a busca ou alterar os filtros."}
@@ -458,7 +465,7 @@ export function UnitsWorkspace({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase text-slate-500">
+                <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3">Unidade</th>
                     <th className="px-4 py-3">Situação</th>
@@ -468,7 +475,7 @@ export function UnitsWorkspace({
                     <th className="px-5 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                   {filteredUnits.map((unit) => {
                     const responsibleTenant = unit.residents.find((r) => r.isResponsible);
                     const totalResidents =
@@ -479,11 +486,18 @@ export function UnitsWorkspace({
                           : unit.residents.length;
 
                     return (
-                      <tr key={unit.id} className="hover:bg-slate-50/60">
+                      <tr
+                        key={unit.id}
+                        className="transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
+                      >
                         <td className="px-5 py-3.5">
-                          <p className="font-semibold text-slate-900">{unit.label}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {unit.label}
+                          </p>
                           {unit.floor && (
-                            <p className="text-xs text-slate-500">Andar: {unit.floor}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Andar: {unit.floor}
+                            </p>
                           )}
                         </td>
 
@@ -502,21 +516,29 @@ export function UnitsWorkspace({
                         </td>
 
                         <td className="px-4 py-3.5">
-                          <p className="font-medium text-slate-800">
-                            {unit.ownerName || <span className="text-slate-400">Não informado</span>}
+                          <p className="font-medium text-slate-800 dark:text-slate-200">
+                            {unit.ownerName || (
+                              <span className="text-slate-400 dark:text-slate-500">
+                                Não informado
+                              </span>
+                            )}
                           </p>
                           {unit.ownerPhone && (
-                            <p className="text-xs text-slate-500">{unit.ownerPhone}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {unit.ownerPhone}
+                            </p>
                           )}
                         </td>
 
                         <td className="px-4 py-3.5">
                           {unit.occupancyStatus === "vacant" ? (
-                            <span className="text-xs text-slate-400">Imóvel vago</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500">
+                              Imóvel vago
+                            </span>
                           ) : (
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-medium text-slate-900">
+                                <span className="font-medium text-slate-900 dark:text-slate-100">
                                   {unit.occupancyStatus === "owner_occupied"
                                     ? unit.ownerName || "Proprietário"
                                     : responsibleTenant?.fullName || "Sem responsável"}
@@ -532,7 +554,7 @@ export function UnitsWorkspace({
                                 </Badge>
                               </div>
                               {totalResidents > 1 && (
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
                                   + {totalResidents - 1} outro(s) morador(es)
                                 </p>
                               )}
@@ -619,8 +641,14 @@ export function UnitsWorkspace({
       >
         <div className="space-y-4">
           <form onSubmit={handleCreateBlock} className="space-y-3">
-            {blockState.error && <p className="text-xs text-red-600">{blockState.error}</p>}
-            {blockState.success && <p className="text-xs text-emerald-700">{blockState.success}</p>}
+            {blockState.error && (
+              <p className="text-xs text-red-600 dark:text-red-400">{blockState.error}</p>
+            )}
+            {blockState.success && (
+              <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                {blockState.success}
+              </p>
+            )}
             <Label htmlFor="modal-block-name">Adicionar novo bloco</Label>
             <div className="flex gap-2">
               <Input
@@ -639,12 +667,14 @@ export function UnitsWorkspace({
             </div>
           </form>
 
-          <div className="border-t border-slate-100 pt-3">
-            <p className="mb-2 text-xs font-semibold uppercase text-slate-500">
+          <div className="border-t border-slate-100 pt-3 dark:border-white/10">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Blocos cadastrados ({blocks.length})
             </p>
             {blocks.length === 0 ? (
-              <p className="text-xs text-slate-500">Nenhum bloco cadastrado (torre única).</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Nenhum bloco cadastrado (torre única).
+              </p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {blocks.map((b) => (
@@ -669,17 +699,17 @@ export function UnitsWorkspace({
       >
         <form onSubmit={handleImportCsv} className="space-y-4">
           {csvState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {csvState.error}
             </div>
           )}
           {csvState.success && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               {csvState.success}
             </div>
           )}
           {csvState.details && csvState.details.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-4 text-xs text-amber-800">
+            <ul className="list-disc space-y-0.5 rounded-lg border border-amber-200 bg-amber-50/70 py-2 pl-7 pr-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               {csvState.details.slice(0, 6).map((d, idx) => (
                 <li key={idx}>{d}</li>
               ))}

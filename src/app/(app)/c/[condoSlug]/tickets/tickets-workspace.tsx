@@ -267,13 +267,16 @@ function TicketDetailModalBody({
   return (
     <div className="space-y-5">
       {/* Resumo da Ocorrência */}
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-white/10 dark:bg-[#0F1623]">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={ticketStatusVariant(ticket.status)}>
             {TICKET_STATUS_LABELS[ticket.status]}
           </Badge>
           <Badge variant="secondary">{TICKET_CATEGORY_LABELS[ticket.category]}</Badge>
-          <Badge variant="secondary" className="border border-slate-200 bg-white text-slate-700">
+          <Badge
+            variant="secondary"
+            className="border border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
+          >
             Unidade {ticket.unitLabel}
           </Badge>
           <Badge variant={sla.firstResponseBreached ? "destructive" : "secondary"} className="gap-1">
@@ -288,14 +291,38 @@ function TicketDetailModalBody({
           )}
         </div>
 
-        <p className="pt-1 text-sm font-semibold text-slate-900">{ticket.title}</p>
-        <p className="whitespace-pre-line text-slate-700">{ticket.description}</p>
+        <p className="pt-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
+          {ticket.title}
+        </p>
+        <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+          {ticket.description}
+        </p>
 
-        <div className="flex flex-wrap gap-4 pt-1 text-slate-500">
-          <span>Aberto por: <strong>{ticket.createdByName}</strong></span>
-          <span>Em: <strong>{formatDateTimeBR(ticket.createdAt)}</strong></span>
-          {ticket.location && <span>Local: <strong>{ticket.location}</strong></span>}
-          {ticket.assignedToName && <span>Responsável: <strong>{ticket.assignedToName}</strong></span>}
+        <div className="flex flex-wrap gap-4 pt-1 text-slate-500 dark:text-slate-400">
+          <span>
+            Aberto por:{" "}
+            <strong className="text-slate-800 dark:text-slate-200">{ticket.createdByName}</strong>
+          </span>
+          <span>
+            Em:{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {formatDateTimeBR(ticket.createdAt)}
+            </strong>
+          </span>
+          {ticket.location && (
+            <span>
+              Local:{" "}
+              <strong className="text-slate-800 dark:text-slate-200">{ticket.location}</strong>
+            </span>
+          )}
+          {ticket.assignedToName && (
+            <span>
+              Responsável:{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {ticket.assignedToName}
+              </strong>
+            </span>
+          )}
         </div>
 
         {ticket.attachments.length > 0 && (
@@ -306,7 +333,7 @@ function TicketDetailModalBody({
                 href={buildSignedFileUrl("condo-tickets", att.path)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-teal-500 hover:text-teal-800"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-800 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-200 dark:hover:border-teal-400 dark:hover:text-teal-300"
               >
                 <Paperclip className="h-3 w-3" />
                 {att.name}
@@ -317,16 +344,16 @@ function TicketDetailModalBody({
 
         {/* Vínculo / Conversão em Ordem de Serviço (equipe) */}
         {isStaff && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 dark:border-white/10">
             {ticket.linkedWorkOrderCode ? (
-              <div className="flex items-center gap-2 text-teal-800">
+              <div className="flex items-center gap-2 text-teal-800 dark:text-teal-300">
                 <ClipboardList className="h-4 w-4" />
                 <span>
                   Ordem de Serviço vinculada:{" "}
                   <Link
                     href={`/c/${condoSlug}/work-orders`}
                     prefetch={false}
-                    className="font-mono font-semibold underline"
+                    className="rounded bg-teal-50 px-1.5 py-0.5 font-mono font-semibold underline dark:bg-teal-500/15"
                   >
                     {ticket.linkedWorkOrderCode}
                   </Link>
@@ -344,8 +371,12 @@ function TicketDetailModalBody({
                   <ClipboardList className="h-3.5 w-3.5" />
                   {woPending ? "Gerando OS..." : "Gerar Ordem de Serviço"}
                 </Button>
-                {woState.error && <span className="text-red-600">{woState.error}</span>}
-                {woState.success && <span className="text-emerald-700">{woState.success}</span>}
+                {woState.error && (
+                  <span className="text-red-600 dark:text-red-400">{woState.error}</span>
+                )}
+                {woState.success && (
+                  <span className="text-emerald-700 dark:text-emerald-400">{woState.success}</span>
+                )}
               </div>
             )}
           </div>
@@ -354,7 +385,7 @@ function TicketDetailModalBody({
 
       {/* Ações rápidas do morador */}
       {!isStaff && (ticket.status === "open" || ticket.status === "resolved") && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs dark:border-white/10 dark:bg-[#131A26]">
           {ticket.status === "open" && (
             <Button
               type="button"
@@ -393,8 +424,12 @@ function TicketDetailModalBody({
               </Button>
             </>
           )}
-          {updateState.error && <span className="text-red-600">{updateState.error}</span>}
-          {updateState.success && <span className="text-emerald-700">{updateState.success}</span>}
+          {updateState.error && (
+            <span className="text-red-600 dark:text-red-400">{updateState.error}</span>
+          )}
+          {updateState.success && (
+            <span className="text-emerald-700 dark:text-emerald-400">{updateState.success}</span>
+          )}
         </div>
       )}
 
@@ -402,18 +437,18 @@ function TicketDetailModalBody({
       {isStaff && (
         <form
           onSubmit={handleUpdateSubmit}
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#131A26]"
         >
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Gestão de Status e Visibilidade
           </p>
           {updateState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {updateState.error}
             </div>
           )}
           {updateState.success && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               {updateState.success}
             </div>
           )}
@@ -469,13 +504,13 @@ function TicketDetailModalBody({
           </div>
 
           {isAdmin && (
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-[#0F1623]">
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={isPublic}
                   onChange={(e) => setIsPublic(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>
                   Publicar no Mural Público de Manutenções (oculta morador e unidade — LGPD)
@@ -502,7 +537,7 @@ function TicketDetailModalBody({
 
       {/* Timeline de Mensagens & Respostas */}
       <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Histórico e Mensagens{" "}
           {messagesLoading && !messagesLoaded && messages.length === 0
             ? "(...)"
@@ -510,7 +545,7 @@ function TicketDetailModalBody({
         </p>
 
         {messagesError && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             <span>{messagesError}</span>
             <Button
               type="button"
@@ -528,42 +563,50 @@ function TicketDetailModalBody({
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
-                className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
+                className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#131A26]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200" />
-                  <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200" />
+                  <div className="h-3.5 w-32 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
+                  <div className="h-3 w-24 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
                 </div>
-                <div className="h-3 w-5/6 animate-pulse rounded-xl bg-slate-200" />
+                <div className="h-3 w-5/6 animate-pulse rounded-xl bg-slate-200 dark:bg-white/10" />
               </div>
             ))}
           </div>
         ) : messages.length === 0 ? (
-          <p className="text-xs text-slate-500">Nenhuma mensagem registrada ainda.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Nenhuma mensagem registrada ainda.
+          </p>
         ) : (
           <div className="space-y-2.5">
             {messages.map((m) => (
               <div
                 key={m.id}
                 className={cn(
-                  "rounded-lg border p-3 text-xs space-y-1.5",
+                  "space-y-1.5 rounded-lg border p-3 text-xs",
                   m.isInternalNote
-                    ? "border-amber-200 bg-amber-50/70"
-                    : "border-slate-200 bg-white"
+                    ? "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10"
+                    : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#131A26]"
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-slate-900">{m.authorName}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {m.authorName}
+                    </span>
                     {m.isInternalNote && (
                       <Badge variant="warning" className="gap-1">
                         <Lock className="h-3 w-3" /> Nota interna
                       </Badge>
                     )}
                   </div>
-                  <span className="text-slate-400">{formatDateTimeBR(m.createdAt)}</span>
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {formatDateTimeBR(m.createdAt)}
+                  </span>
                 </div>
-                <p className="whitespace-pre-line text-slate-700">{m.message}</p>
+                <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+                  {m.message}
+                </p>
                 {m.attachments.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {m.attachments.map((att) => (
@@ -572,7 +615,7 @@ function TicketDetailModalBody({
                         href={buildSignedFileUrl("condo-tickets", att.path)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-teal-500"
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-teal-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-teal-400"
                       >
                         <Paperclip className="h-3 w-3" />
                         {att.name}
@@ -588,10 +631,10 @@ function TicketDetailModalBody({
         {/* Formulário de Nova Mensagem */}
         <form
           onSubmit={handleReplySubmit}
-          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0F1623]"
         >
           {msgState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {msgState.error}
             </div>
           )}
@@ -618,17 +661,17 @@ function TicketDetailModalBody({
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp"
-                className="text-xs text-slate-600 file:mr-2 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-medium hover:file:bg-slate-50"
+                className="text-xs text-slate-600 file:mr-2 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-medium hover:file:bg-slate-50 dark:text-slate-300 dark:file:border-white/15 dark:file:bg-[#131A26] dark:file:text-slate-200 dark:hover:file:bg-white/[0.06]"
                 disabled={!isWritable}
               />
 
               {isStaff && (
-                <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-amber-900">
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-amber-900 dark:text-amber-300">
                   <input
                     type="checkbox"
                     checked={isInternalNote}
                     onChange={(e) => setIsInternalNote(e.target.checked)}
-                    className="h-4 w-4 accent-amber-600"
+                    className="h-4 w-4 accent-amber-600 dark:accent-amber-400"
                   />
                   <Lock className="h-3.5 w-3.5" />
                   <span>Nota interna (só gestão/zelador)</span>
@@ -724,10 +767,10 @@ export function TicketsWorkspace({
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Ocorrências e Manutenção
           </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
             {isStaff
               ? "Atenda chamados das unidades com controle de SLA, fotos, notas internas e geração de OS."
               : "Abra chamados privados da sua unidade com fotos e acompanhe o andamento."}
@@ -749,15 +792,15 @@ export function TicketsWorkspace({
       </div>
 
       {/* Abas */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
         <button
           type="button"
           onClick={() => setTab("tickets")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "tickets"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <Wrench className="h-4 w-4" />
@@ -769,10 +812,10 @@ export function TicketsWorkspace({
           type="button"
           onClick={() => setTab("public_board")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "public_board"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <Eye className="h-4 w-4" />
@@ -787,7 +830,7 @@ export function TicketsWorkspace({
           <Card>
             <CardContent className="flex flex-wrap items-center gap-3 p-4">
               <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -829,11 +872,11 @@ export function TicketsWorkspace({
           {filteredTickets.length === 0 ? (
             <Card>
               <CardContent className="px-6 py-14 text-center">
-                <Wrench className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-sm font-medium text-slate-800">
+                <Wrench className="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" />
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                   Nenhuma ocorrência encontrada
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {availableUnits.length === 0
                     ? "É necessário ter ao menos uma unidade cadastrada para registrar ocorrências."
                     : 'Clique em "Nova ocorrência" para registrar um chamado com fotos.'}
@@ -851,7 +894,13 @@ export function TicketsWorkspace({
                 });
 
                 return (
-                  <Card key={ticket.id} className="transition hover:border-teal-400">
+                  <Card
+                    key={ticket.id}
+                    className={cn(
+                      "transition-colors hover:border-teal-400 dark:hover:border-teal-400/50",
+                      sla.firstResponseBreached && "border-l-4 border-l-red-500 dark:border-l-red-400"
+                    )}
+                  >
                     <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -874,16 +923,17 @@ export function TicketsWorkspace({
                           )}
                         </div>
 
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {ticket.title}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                           <span>{formatDateTimeBR(ticket.createdAt)}</span>
                           <span
                             className={cn(
                               "inline-flex items-center gap-1",
-                              sla.firstResponseBreached && "font-medium text-red-600"
+                              sla.firstResponseBreached &&
+                                "font-medium text-red-600 dark:text-red-400"
                             )}
                           >
                             {sla.firstResponseBreached ? (
@@ -931,7 +981,7 @@ export function TicketsWorkspace({
         <div className="space-y-3">
           {publicBoard.length === 0 ? (
             <Card>
-              <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+              <CardContent className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 Nenhuma ocorrência de área comum publicada no mural no momento.
               </CardContent>
             </Card>
@@ -953,7 +1003,7 @@ export function TicketsWorkspace({
                     Atualizado em {formatDateTimeBR(item.updatedAt)}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="text-sm text-slate-700">
+                <CardContent className="text-sm text-slate-700 dark:text-slate-300">
                   {item.publicSummary}
                 </CardContent>
               </Card>
@@ -972,7 +1022,7 @@ export function TicketsWorkspace({
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           {createState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {createState.error}
             </div>
           )}
@@ -1062,7 +1112,7 @@ export function TicketsWorkspace({
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancelar
             </Button>

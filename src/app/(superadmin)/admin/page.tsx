@@ -7,6 +7,7 @@ import { requireSuperadmin } from "@/modules/tenancy/context";
 import { updateCondominiumStatusAction } from "@/app/(superadmin)/admin/actions";
 import { CreateCondoForm } from "@/app/(superadmin)/admin/create-condo-form";
 import { CONDO_STATUS_LABELS, type CondoStatus, type Plan } from "@/types/domain";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,37 +39,43 @@ export default async function SuperadminPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+    <main className="min-h-screen bg-slate-100 pb-12 dark:bg-[#0B0F17]">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0F172A] text-slate-100">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 md:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/40">
               <Shield className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">
+              <h1 className="text-lg font-bold tracking-tight text-white md:text-xl">
                 {BRAND.name} — Painel Superadmin
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-400">
                 Operador: {profile.full_name} ({profile.email})
               </p>
             </div>
           </div>
 
-          <Link href="/select-context">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4" />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/select-context"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10"
+            >
+              <ArrowLeft className="h-4 w-4 text-slate-300" />
               Voltar aos meus condomínios
-            </Button>
-          </Link>
-        </header>
+            </Link>
+            <ThemeToggle variant="navy" />
+          </div>
+        </div>
+      </header>
 
+      <div className="mx-auto max-w-6xl space-y-6 px-4 pt-6 md:px-6 md:pt-8">
         <CreateCondoForm plans={plans} />
 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-teal-700" />
+              <Building2 className="h-5 w-5 text-teal-600 dark:text-teal-400" />
               Condomínios cadastrados ({condosRes.data?.length ?? 0})
             </CardTitle>
             <CardDescription>
@@ -77,22 +84,22 @@ export default async function SuperadminPage() {
           </CardHeader>
           <CardContent>
             {!condosRes.data || condosRes.data.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
+              <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
                 Nenhum condomínio cadastrado ainda. Use o formulário acima para criar o primeiro.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50/90 text-xs uppercase text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                     <tr>
-                      <th className="py-3 pr-4">Condomínio</th>
+                      <th className="px-3 py-3 pr-4">Condomínio</th>
                       <th className="py-3 pr-4">Código</th>
                       <th className="py-3 pr-4">Unidades</th>
                       <th className="py-3 pr-4">Status / Plano</th>
-                      <th className="py-3 text-right">Ações</th>
+                      <th className="px-3 py-3 text-right">Ações</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                     {condosRes.data.map((condo) => {
                       const planObj = Array.isArray(condo.plan) ? condo.plan[0] : condo.plan;
                       const used = unitCounts.get(condo.id as string) ?? 0;
@@ -100,23 +107,34 @@ export default async function SuperadminPage() {
                       const status = condo.status as CondoStatus;
 
                       return (
-                        <tr key={condo.id as string} className="align-middle">
-                          <td className="py-3.5 pr-4">
-                            <p className="font-semibold text-slate-900">{condo.name as string}</p>
-                            <p className="text-xs text-slate-500">/{condo.slug as string}</p>
+                        <tr
+                          key={condo.id as string}
+                          className="align-middle transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
+                        >
+                          <td className="px-3 py-3.5 pr-4">
+                            <p className="font-semibold text-slate-900 dark:text-slate-50">
+                              {condo.name as string}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              /{condo.slug as string}
+                            </p>
                           </td>
                           <td className="py-3.5 pr-4">
                             <div className="flex items-center gap-1.5">
-                              <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs">
+                              <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-800 dark:bg-white/10 dark:text-teal-300">
                                 {condo.join_code as string}
                               </code>
                               <CopyButton value={condo.join_code as string} label="" />
                             </div>
                           </td>
                           <td className="py-3.5 pr-4">
-                            <span className="font-medium text-slate-900">{used}</span>
-                            <span className="text-slate-500"> / {max}</span>
-                            <p className="text-xs text-slate-500">{planObj?.name ?? "—"}</p>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">
+                              {used}
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400"> / {max}</span>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {planObj?.name ?? "—"}
+                            </p>
                           </td>
                           <td className="py-3.5 pr-4">
                             <form
@@ -162,7 +180,7 @@ export default async function SuperadminPage() {
                               </Button>
                             </form>
                           </td>
-                          <td className="py-3.5 text-right">
+                          <td className="px-3 py-3.5 text-right">
                             <Link href={`/c/${condo.slug as string}/dashboard`}>
                               <Button size="sm" variant="ghost">
                                 Abrir <ExternalLink className="h-3.5 w-3.5" />

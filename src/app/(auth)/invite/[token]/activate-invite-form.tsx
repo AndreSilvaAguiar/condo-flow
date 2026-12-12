@@ -48,14 +48,19 @@ export function ActivateInviteForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       {state.error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           {state.error}
         </div>
       )}
 
       <div>
         <Label htmlFor="inv-email">E-mail convidado</Label>
-        <Input id="inv-email" value={invitedEmail} readOnly className="bg-slate-100 text-slate-600" />
+        <Input
+          id="inv-email"
+          value={invitedEmail}
+          readOnly
+          className="bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400"
+        />
       </div>
 
       <div>
@@ -105,13 +110,13 @@ export function ActivateInviteForm({
         />
       </div>
 
-      <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
+      <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-300">
         <input
           type="checkbox"
           checked={acceptTerms}
           onChange={(e) => setAcceptTerms(e.target.checked)}
           required
-          className="mt-0.5 h-4 w-4 accent-teal-700"
+          className="mt-0.5 h-4 w-4 accent-teal-600 dark:accent-teal-400"
         />
         <span>
           Concordo com os Termos de Uso e Política de Privacidade (LGPD — v{BRAND.termsVersion}).

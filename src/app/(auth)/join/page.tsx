@@ -1,5 +1,6 @@
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { JoinCondoForm } from "./join-form";
 
 export default async function JoinPage({
@@ -19,8 +20,12 @@ export default async function JoinPage({
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+    <AuthSplitLayout
+      eyebrow="Vínculo por código do condomínio"
+      headline="Solicite acesso à sua unidade em segundos."
+      subtitle="Informe o código fornecido pelo síndico, selecione seu apartamento ou casa e acompanhe a aprovação em tempo real."
+    >
       <JoinCondoForm initialCode={params.code} isAuthenticated={isAuthenticated} />
-    </main>
+    </AuthSplitLayout>
   );
 }

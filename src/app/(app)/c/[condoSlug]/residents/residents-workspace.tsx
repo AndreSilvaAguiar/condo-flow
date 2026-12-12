@@ -369,18 +369,20 @@ export function ResidentsWorkspace({
       {/* Header limpo com ações em modal */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Moradores & Acessos
           </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
             Cadastre moradores e inquilinos, defina o responsável e gerencie acessos ao app.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-            <span className="text-slate-500">Código:</span>
-            <code className="font-mono font-semibold text-teal-800">{joinCode}</code>
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-[#131A26]">
+            <span className="text-slate-500 dark:text-slate-400">Código:</span>
+            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-teal-800 dark:bg-white/10 dark:text-teal-300">
+              {joinCode}
+            </code>
             <CopyButton value={joinUrl} label="Link" />
           </div>
 
@@ -421,21 +423,21 @@ export function ResidentsWorkspace({
 
       {/* Feedback global de ações */}
       {bannerState.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           {bannerState.error}
         </div>
       )}
       {bannerState.success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
           {bannerState.success}
         </div>
       )}
 
       {/* Aviso quando ainda não existem unidades cadastradas */}
       {units.length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               Cadastre ao menos <strong>1 unidade</strong> antes de adicionar moradores ou vincular
               contas a apartamentos.
@@ -451,23 +453,26 @@ export function ResidentsWorkspace({
       )}
 
       {/* Card: Síndico Atual & Troca de Síndico */}
-      <Card>
+      <Card className="border-l-4 border-l-teal-600 dark:border-l-teal-500">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
               <Crown className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                 Síndico Atual do Condomínio
               </p>
               {currentSindicos.length > 0 ? (
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
                   {currentSindicos.map((s) => (
-                    <span key={s.userId} className="text-sm font-semibold text-slate-900">
+                    <span
+                      key={s.userId}
+                      className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                    >
                       {s.fullName}
                       {s.email ? (
-                        <span className="ml-1 font-normal text-xs text-slate-500">
+                        <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                           ({s.email})
                         </span>
                       ) : null}
@@ -475,9 +480,13 @@ export function ResidentsWorkspace({
                   ))}
                 </div>
               ) : (
-                <p className="mt-0.5 text-sm text-slate-600">
-                  Nenhum síndico vinculado ainda — use <strong>Convidar para o app</strong> ou{" "}
-                  <strong>Alterar Síndico</strong>.
+                <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                  Nenhum síndico vinculado ainda — use{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    Convidar para o app
+                  </strong>{" "}
+                  ou{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">Alterar Síndico</strong>.
                 </p>
               )}
             </div>
@@ -508,15 +517,15 @@ export function ResidentsWorkspace({
       </Card>
 
       {/* Navegação por Abas */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
         <button
           type="button"
           onClick={() => setTab("residents")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "residents"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <Users className="h-4 w-4" />
@@ -528,10 +537,10 @@ export function ResidentsWorkspace({
           type="button"
           onClick={() => setTab("accounts")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "accounts"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <ShieldCheck className="h-4 w-4" />
@@ -543,10 +552,10 @@ export function ResidentsWorkspace({
           type="button"
           onClick={() => setTab("pending")}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer",
+            "flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "pending"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           )}
         >
           <Clock className="h-4 w-4" />
@@ -563,7 +572,7 @@ export function ResidentsWorkspace({
           <Card>
             <CardContent className="flex flex-wrap items-center gap-3 p-4">
               <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -596,7 +605,7 @@ export function ResidentsWorkspace({
 
           {groupedUnits.length === 0 ? (
             <Card>
-              <CardContent className="px-6 py-12 text-center text-sm text-slate-500">
+              <CardContent className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 {units.length === 0
                   ? "Nenhuma unidade cadastrada ainda. Cadastre as unidades para gerenciar os moradores."
                   : "Nenhum apartamento ou morador encontrado com os filtros atuais."}
@@ -620,10 +629,10 @@ export function ResidentsWorkspace({
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() => toggleUnitExpanded(unit.id)}
-                      className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50/80"
+                      className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.04]"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
                           {isExpanded ? (
                             <ChevronDown className="h-4 w-4" />
                           ) : (
@@ -632,8 +641,8 @@ export function ResidentsWorkspace({
                         </span>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                              <Home className="h-3.5 w-3.5 text-slate-400" />
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                              <Home className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                               Apartamento {unit.label}
                             </span>
                             <Badge variant="secondary">{occupancyLabel}</Badge>
@@ -643,9 +652,9 @@ export function ResidentsWorkspace({
                             </Badge>
                           </div>
                           {responsible && (
-                            <p className="mt-0.5 text-xs text-slate-500">
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               Responsável:{" "}
-                              <strong className="font-medium text-slate-700">
+                              <strong className="font-medium text-slate-700 dark:text-slate-200">
                                 {responsible.fullName}
                               </strong>
                             </p>
@@ -653,15 +662,15 @@ export function ResidentsWorkspace({
                         </div>
                       </div>
 
-                      <span className="text-xs font-medium text-teal-700">
+                      <span className="text-xs font-medium text-teal-700 dark:text-teal-400">
                         {isExpanded ? "Ocultar moradores" : "Ver moradores"}
                       </span>
                     </button>
 
                     {isExpanded && (
-                      <div className="border-t border-slate-200 bg-slate-50/40">
+                      <div className="border-t border-slate-200 bg-slate-50/40 dark:border-white/10 dark:bg-[#0F1623]">
                         {unitResidents.length === 0 ? (
-                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-slate-500">
+                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-slate-500 dark:text-slate-400">
                             <span>Nenhum morador cadastrado neste apartamento ainda.</span>
                             <Button
                               type="button"
@@ -680,15 +689,15 @@ export function ResidentsWorkspace({
                           </div>
                         ) : (
                           <>
-                            <div className="divide-y divide-slate-100 bg-white">
+                            <div className="divide-y divide-slate-100 bg-white dark:divide-white/[0.06] dark:bg-[#131A26]">
                               {unitResidents.map((item) => (
                                 <div
                                   key={item.key}
-                                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50/60"
+                                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
                                 >
                                   <div className="space-y-0.5">
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-semibold text-slate-900">
+                                      <span className="font-semibold text-slate-900 dark:text-slate-100">
                                         {item.fullName}
                                       </span>
                                       <Badge variant="secondary">{item.roleLabel}</Badge>
@@ -700,7 +709,7 @@ export function ResidentsWorkspace({
                                         </Badge>
                                       )}
                                     </div>
-                                    <p className="text-xs text-slate-500">
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">
                                       {[item.phone, item.email].filter(Boolean).join(" • ") ||
                                         "Sem contato informado"}
                                     </p>
@@ -724,7 +733,7 @@ export function ResidentsWorkspace({
                                           type="button"
                                           size="icon"
                                           variant="ghost"
-                                          className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                          className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
                                           disabled={!isWritable || actionPending}
                                           title="Remover morador"
                                           onClick={() => handleRemoveResident(item.residentId!)}
@@ -733,7 +742,7 @@ export function ResidentsWorkspace({
                                         </Button>
                                       </div>
                                     ) : (
-                                      <span className="text-xs text-slate-400">
+                                      <span className="text-xs text-slate-400 dark:text-slate-500">
                                         Editar na aba Unidades
                                       </span>
                                     )}
@@ -742,7 +751,7 @@ export function ResidentsWorkspace({
                               ))}
                             </div>
 
-                            <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-5 py-2.5">
+                            <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-5 py-2.5 dark:border-white/[0.06] dark:bg-[#0F1623]">
                               <Button
                                 type="button"
                                 size="sm"
@@ -775,15 +784,19 @@ export function ResidentsWorkspace({
         <Card>
           <CardContent className="p-0">
             {activeAccounts.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-slate-500">
+              <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 Nenhum morador criou conta vinculada ainda. Use{" "}
-                <strong>Convidar para o app</strong> ou compartilhe o código{" "}
-                <code className="font-mono font-semibold">{joinCode}</code>.
+                <strong className="text-slate-800 dark:text-slate-200">Convidar para o app</strong>{" "}
+                ou compartilhe o código{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-800 dark:bg-white/10 dark:text-teal-300">
+                  {joinCode}
+                </code>
+                .
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                     <tr>
                       <th className="px-5 py-3">Usuário</th>
                       <th className="px-4 py-3">Unidade</th>
@@ -791,14 +804,21 @@ export function ResidentsWorkspace({
                       <th className="px-5 py-3 text-right">Ação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                     {activeAccounts.map((acc) => (
-                      <tr key={acc.id}>
+                      <tr
+                        key={acc.id}
+                        className="transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
+                      >
                         <td className="px-5 py-3.5">
-                          <p className="font-semibold text-slate-900">{acc.fullName}</p>
-                          <p className="text-xs text-slate-500">{acc.email}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {acc.fullName}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{acc.email}</p>
                         </td>
-                        <td className="px-4 py-3.5 font-medium text-slate-800">{acc.unitLabel}</td>
+                        <td className="px-4 py-3.5 font-medium text-slate-800 dark:text-slate-200">
+                          {acc.unitLabel}
+                        </td>
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="secondary">
@@ -823,7 +843,7 @@ export function ResidentsWorkspace({
                                 disabled={!isWritable || transferPending}
                                 onClick={() => handleTransferSindico(acc.userId)}
                               >
-                                <Crown className="h-3.5 w-3.5 text-teal-700" />
+                                <Crown className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                                 Tornar Síndico
                               </Button>
                             )}
@@ -831,7 +851,7 @@ export function ResidentsWorkspace({
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                              className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
                               disabled={!isWritable || actionPending}
                               onClick={() => handleRevokeAccount(acc.id)}
                             >
@@ -855,21 +875,26 @@ export function ResidentsWorkspace({
         <Card>
           <CardContent className="p-0">
             {pendingRequests.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-slate-500">
+              <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 Nenhuma solicitação pendente de aprovação no momento.
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                 {pendingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-teal-50/40 dark:hover:bg-white/[0.04]"
                   >
                     <div className="text-sm">
-                      <p className="font-semibold text-slate-900">{req.fullName}</p>
-                      <p className="text-xs text-slate-600">
-                        {req.email} • <strong>{req.unitLabel}</strong> •{" "}
-                        {RELATIONSHIP_LABELS[req.relationship]} •{" "}
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        {req.fullName}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {req.email} •{" "}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {req.unitLabel}
+                        </strong>{" "}
+                        • {RELATIONSHIP_LABELS[req.relationship]} •{" "}
                         {formatDateTimeBR(req.createdAt)}
                       </p>
                     </div>
@@ -912,7 +937,7 @@ export function ResidentsWorkspace({
       >
         <form onSubmit={handleAddResidentSubmit} className="space-y-4">
           {resState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {resState.error}
             </div>
           )}
@@ -1006,27 +1031,30 @@ export function ResidentsWorkspace({
           </div>
 
           {selectedUnitObj?.occupancyStatus === "rented" ? (
-            <label className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               <input
                 type="checkbox"
                 checked={resResponsible}
                 onChange={(e) => setResResponsible(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
+                className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
               />
-              <span>Definir como <strong>responsável</strong> por esta unidade alugada</span>
+              <span>
+                Definir como <strong>responsável</strong> por esta unidade alugada
+              </span>
             </label>
           ) : selectedUnitObj?.occupancyStatus === "owner_occupied" ? (
-            <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">
+            <p className="rounded-lg border border-teal-200/70 bg-teal-50 px-3 py-2 text-xs text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300">
               Neste apartamento o próprio proprietário já é o responsável automaticamente.
             </p>
           ) : (
-            <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+            <p className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-[#0F1623] dark:text-slate-300">
               Esta unidade está vaga — ao adicionar o morador, ela passará para{" "}
-              <strong>Alugado</strong> com este morador como responsável.
+              <strong className="text-slate-900 dark:text-slate-100">Alugado</strong> com este
+              morador como responsável.
             </p>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button type="button" variant="outline" onClick={() => setAddResidentOpen(false)}>
               Cancelar
             </Button>
@@ -1048,16 +1076,16 @@ export function ResidentsWorkspace({
       >
         <form onSubmit={handleInviteSubmit} className="space-y-4">
           {inviteState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {inviteState.error}
             </div>
           )}
           {inviteState.success && (
-            <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+            <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               <p className="font-medium">{inviteState.success}</p>
               {inviteState.inviteLink && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="max-w-full truncate rounded bg-white px-2 py-1">
+                  <code className="max-w-full truncate rounded bg-white px-2 py-1 font-mono text-slate-800 dark:bg-[#0F1623] dark:text-teal-300">
                     {inviteState.inviteLink}
                   </code>
                   <CopyButton value={inviteState.inviteLink} label="Copiar link" />
@@ -1133,7 +1161,7 @@ export function ResidentsWorkspace({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
               Fechar
             </Button>
@@ -1161,7 +1189,7 @@ export function ResidentsWorkspace({
           className="space-y-4"
         >
           {transferState.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {transferState.error}
             </div>
           )}
@@ -1185,7 +1213,7 @@ export function ResidentsWorkspace({
             </Select>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
             <Button
               type="button"
               variant="outline"

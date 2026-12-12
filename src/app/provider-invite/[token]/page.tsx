@@ -12,6 +12,7 @@ import {
   ActivateProviderForm,
   type ProviderInviteFormMode,
 } from "@/app/provider-invite/[token]/activate-provider-form";
+import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,10 +113,14 @@ export default async function ProviderInvitePage({
     : "";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-teal-50/70 via-slate-50 to-white px-4 py-8">
-      <Card className="w-full max-w-md shadow-sm">
+    <AuthSplitLayout
+      eyebrow="Portal do Prestador"
+      headline="Gerencie orçamentos e ordens de serviço pelo celular."
+      subtitle="Receba solicitações dos condomínios vinculados, envie propostas em minutos e registre fotos de antes e depois sem burocracia."
+    >
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-700 text-white">
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-950/20">
             <Wrench className="h-6 w-6" />
           </div>
           <CardTitle className="text-xl">Portal do Prestador {BRAND.name}</CardTitle>
@@ -128,10 +133,10 @@ export default async function ProviderInvitePage({
         <CardContent className="space-y-5">
           {isInvalid || isUsed || expired || isCondoSuspended || isProviderInactive ? (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                 <AlertTriangle className="h-5 w-5" />
               </div>
-              <p className="text-sm text-slate-700">
+              <p className="text-sm text-slate-700 dark:text-slate-300">
                 {isInvalid
                   ? "Este link de convite é inválido ou não existe."
                   : isUsed
@@ -150,28 +155,30 @@ export default async function ProviderInvitePage({
             </div>
           ) : (
             <>
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-white/10 dark:bg-[#0F1623]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-slate-500">
-                    <Building2 className="h-4 w-4 text-teal-700" />
+                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    <Building2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                     Condomínio
                   </span>
-                  <span className="text-right font-semibold text-slate-900">{condo.name}</span>
+                  <span className="text-right font-semibold text-slate-900 dark:text-slate-50">
+                    {condo.name}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">Empresa / Prestador</span>
-                  <span className="text-right font-medium text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400">Empresa / Prestador</span>
+                  <span className="text-right font-medium text-slate-900 dark:text-slate-100">
                     {provider.company_name}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">Especialidade</span>
+                  <span className="text-slate-500 dark:text-slate-400">Especialidade</span>
                   <Badge variant="secondary">{specialtyLabel}</Badge>
                 </div>
               </div>
 
               {extraCondosCount > 0 && (
-                <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900">
+                <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
                   Ao ativar este convite, sua conta também será vinculada automaticamente a{" "}
                   <strong>
                     +{extraCondosCount}{" "}
@@ -192,6 +199,6 @@ export default async function ProviderInvitePage({
           )}
         </CardContent>
       </Card>
-    </main>
+    </AuthSplitLayout>
   );
 }
